@@ -16,8 +16,6 @@ export const PALETTE: Record<string, string> = {
   c: "#474158", // cat fur, black with a plum tint so the outline still shows
   u: "#6c6584", // cat fur sheen
   i: "#2f2a3c", // cat fur shade
-  a: "#ff8fb0", // collar
-  t: "#ffd45c", // collar bell
   C: "#6d7697", // cat stripes and shade
   r: "#ff9fb2", // cat ear and nose
   y: "#c9f27a", // cat eyes
@@ -78,8 +76,8 @@ export const ART: Record<string, string[]> = {
     "kck....kcyeweyck",
     "kck....kcwwrwwck",
     ".kckkkkkcwwwwwck",
-    "..kuuuuuuwaaaack",
-    "..kcccccccwtwcck",
+    "..kuuuuuuwwwwwck",
+    "..kcccccccwwwcck",
     "..kccccccccwccck",
     "..kiiiiiiiiiiiik",
     ".kck.kck.kck.kck",
@@ -97,8 +95,8 @@ export const ART: Record<string, string[]> = {
     "kck....kcyeweyck",
     "kck....kcwwrwwck",
     ".kckkkkkcwwwwwck",
-    "..kuuuuuuwaaaack",
-    "..kcccccccwtwcck",
+    "..kuuuuuuwwwwwck",
+    "..kcccccccwwwcck",
     "..kccccccccwccck",
     "..kiiiiiiiiiiiik",
     "...kckck.kckck..",
@@ -256,12 +254,12 @@ export function drawCheese(ctx: CanvasRenderingContext2D, x: number, y: number, 
 }
 
 /**
- * The two cats' coats, alternating by cat: a black cat with a pink collar and bell, and a black-and-white
- * tuxedo. Both share the same art; the white patches (`w`) and collar (`a`, `t`) are recoloured.
+ * The two cats' coats, alternating by cat: a black cat, and a black-and-white tuxedo. Both share the same
+ * art; the black cat's white patches (`w`) are fur-coloured.
  */
 const COATS: Record<string, string>[] = [
   { w: PALETTE.c, C: PALETTE.u },
-  { a: PALETTE.w, t: PALETTE.w, C: PALETTE.u },
+  { C: PALETTE.u },
 ];
 
 export function drawCat(
