@@ -25,9 +25,9 @@ describe("furniture art", () => {
     }
   });
 
-  it("draws the armchair, jukebox and sofa mirror-symmetric, apart from left-side shine", () => {
+  it("draws the armchair, jukebox, sofa and phone mirror-symmetric, apart from left-side shine", () => {
     // White shine (`w`) is lit from the left, so a pixel facing shine on the other side isn't compared.
-    for (const kind of ["armchair", "jukebox", "sofa"] as const) {
+    for (const kind of ["armchair", "jukebox", "sofa", "phone"] as const) {
       for (const row of PROP_ART[kind]) {
         const mirrored = [...row].reverse().join("");
         const differs = [...row].some((ch, x) => ch !== mirrored[x] && ch !== "w" && mirrored[x] !== "w");
