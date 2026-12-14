@@ -1,7 +1,8 @@
 // Dev-only page (art.html): every sprite and piece of furniture on the floor, at the scale used on an iPad.
 import { PROPS, type PropKind } from "./game/props.ts";
 import { THEMES } from "./themes.ts";
-import { SPRITE_PX, drawBlock, drawCat, drawCheese, drawFloor, drawMouse, drawProp } from "./sprites.ts";
+import { CAT_SWEAT, SPRITE_PX, drawBlock, drawCat, drawCheese, drawFloor, drawMouse, drawProp } from "./sprites.ts";
+import { drawSweat } from "./sweat.ts";
 
 const CELL = SPRITE_PX * 4;
 const root = document.getElementById("art")!;
@@ -50,3 +51,15 @@ figure("mouse overheating: 0%, 33%, 66%, 100% heat, facing right then left", 8, 
     drawMouse(ctx, CELL * (i + 4), CELL, CELL, "left", 0, heat);
   });
 }, 2);
+figure("cats sweating while the mouse bursts: each coat facing right then left, four frames of the drop", 16, 2, (ctx) => {
+  let col = 0;
+  for (const id of [0, 1]) {
+    for (const facing of ["right", "left"] as const) {
+      for (const t of [0, 0.3, 0.6, 0.9]) {
+        drawCat(ctx, CELL * col, CELL, CELL, false, 0, 1, id, true, facing);
+        drawSweat(ctx, CELL * col, CELL, CELL, CAT_SWEAT.x, CAT_SWEAT.y, facing === "left", t, false);
+        col++;
+      }
+    }
+  }
+});

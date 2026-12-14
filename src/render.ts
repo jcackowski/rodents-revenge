@@ -3,7 +3,8 @@ import { heat, tileAt } from "./game/rules.ts";
 import { PROPS } from "./game/props.ts";
 import { THEMES, type Theme } from "./themes.ts";
 import { Explosion } from "./explosion.ts";
-import { drawCat, drawCheese, drawFloor, drawMouse, drawProp, drawWall, drawBlock, SPRITE_PX } from "./sprites.ts";
+import { CAT_SWEAT, drawCat, drawCheese, drawFloor, drawMouse, drawProp, drawWall, drawBlock, SPRITE_PX } from "./sprites.ts";
+import { SWEAT_CYCLE_MS, drawSweat } from "./sweat.ts";
 
 interface Slide {
   from: Point;
@@ -48,6 +49,8 @@ export class Renderer {
   private pops: Pop[] = [];
   private floaters: Floater[] = [];
   private explosion: Explosion | null = null;
+  /** When the mouse last overheated, so the cats' sweat drops start beading up from then. */
+  private overheatStart = 0;
   private backgroundCanvas: HTMLCanvasElement | null = null;
   private backgroundKey = "";
   /** Where the mouse was last drawn, in cells, so a new step slides on from there. */
@@ -117,6 +120,7 @@ export class Renderer {
           break;
         case "overheat":
           this.explosion = new Explosion(e.at, now, "kaboom");
+          this.overheatStart = now;
           break;
         case "respawn":
           this.mouseSlide = null;
@@ -170,6 +174,8 @@ export class Renderer {
       }
     }
 
+    // While the mouse bursts, the cats freeze in shock and sweat.
+    const shocked = s.phase === "overheated";
     for (const cat of s.cats) {
       const slide = this.catSlides.get(cat.id);
       const p = this.slidePos(slide, cat, now);
@@ -177,7 +183,13 @@ export class Renderer {
       // Mid-stride through the middle of each step.
       const t = slide && slide.dur > 0 ? (now - slide.start) / slide.dur : 1;
       const stepping = !this.reducedMotion && t > 0.2 && t < 0.8 && slide!.to.x === cat.x && slide!.to.y === cat.y;
-      drawCat(ctx, p.x * cell, p.y * cell, cell, cat.asleep, now, this.popScale(cat, now), cat.id, this.reducedMotion, facing, stepping);
+      const still = this.reducedMotion || shocked;
+      drawCat(ctx, p.x * cell, p.y * cell, cell, cat.asleep, now, this.popScale(cat, now), cat.id, still, facing, stepping && !shocked);
+      if (shocked && !cat.asleep) {
+        // Out of step between cats, so they don't all drip together.
+        const t = (now - this.overheatStart) / SWEAT_CYCLE_MS - cat.id * 0.2;
+        drawSweat(ctx, p.x * cell, p.y * cell, cell, CAT_SWEAT.x, CAT_SWEAT.y, facing === "left", Math.max(0, t), this.reducedMotion);
+      }
     }
 
     let m = this.slidePos(this.mouseSlide, s.mouse, now);

@@ -9,9 +9,9 @@ export const WAVE_DELAY_MS = 3000;
 /** Cats arrive at least this many cells (in any direction) from the mouse, where the board allows. */
 export const SPAWN_DISTANCE = 6;
 /** After this long pushing against something that won't move, the mouse starts to turn red. */
-export const HEAT_START_MS = 2000;
+export const HEAT_START_MS = 1500;
 /** After this long, it bursts. */
-export const OVERHEAT_MS = 5000;
+export const OVERHEAT_MS = 3500;
 /** How long play stops while it bursts. */
 export const OVERHEATED_MS = 1500;
 /**

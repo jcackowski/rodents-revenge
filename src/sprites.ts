@@ -2,6 +2,7 @@ import { PROPS } from "./game/props.ts";
 import type { Dir, Prop } from "./game/types.ts";
 import { PROP_ART } from "./props-art.ts";
 import type { Theme } from "./themes.ts";
+import { SWEAT_CYCLE_MS, drawSweat } from "./sweat.ts";
 
 /** Sprites are 16 by 16 art pixels, drawn at a whole number of device pixels per art pixel. */
 export const SPRITE_PX = 16;
@@ -323,6 +324,11 @@ function mouseSprite(heat: number): Sprite {
 /** Steam puffs over a straining mouse, in art pixels from its cell's top-left: more as it heats up. */
 const STEAM: [number, number][][] = [[[6, -1]], [[5, -1], [10, -3]], [[4, -1], [9, -3], [12, 0]]];
 
+/** Where the mouse's sweat drop starts, in art pixels: on the back of its head. */
+const MOUSE_SWEAT = { x: 0, y: 2 };
+/** Where a cat's starts: on the top of its head by the ear, from where it slides down past the cheek. */
+export const CAT_SWEAT = { x: 13, y: -1 };
+
 /** Steam rising off the mouse and a sweat drop beside its head, once it has started to turn red. */
 function drawStrain(ctx: CanvasRenderingContext2D, x: number, y: number, cell: number, heat: number, now: number, still: boolean): void {
   if (heat < 0.3) return;
@@ -339,8 +345,7 @@ function drawStrain(ctx: CanvasRenderingContext2D, x: number, y: number, cell: n
     px(ax, ay - rise, 3, 3, PALETTE.k);
     px(ax, ay - rise, 2, 2, PALETTE.w);
   });
-  px(2, 4, 2, 3, PALETTE.k);
-  px(2, 4, 1, 2, PALETTE.j);
+  drawSweat(ctx, x, y, cell, MOUSE_SWEAT.x, MOUSE_SWEAT.y, flip, now / SWEAT_CYCLE_MS, still);
 }
 
 /**
