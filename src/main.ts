@@ -391,6 +391,7 @@ if (import.meta.env.DEV) {
       },
       settings: settings as Settings,
       sound,
+      renderer,
     },
   });
 }

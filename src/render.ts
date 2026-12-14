@@ -46,6 +46,10 @@ export class Renderer {
   private pops: Pop[] = [];
   private floaters: Floater[] = [];
   private explosion: Explosion | null = null;
+  private backgroundCanvas: HTMLCanvasElement | null = null;
+  private backgroundKey = "";
+  /** Where the mouse was last drawn, in cells, so a new step slides on from there. */
+  private mouseDrawn: Point | null = null;
 
   constructor(private canvas: HTMLCanvasElement) {
     const ctx = canvas.getContext("2d");
@@ -71,6 +75,7 @@ export class Renderer {
     this.pops = [];
     this.floaters = [];
     this.explosion = null;
+    this.mouseDrawn = null;
   }
 
   /** Starts the animations for what just happened. */
@@ -79,12 +84,12 @@ export class Renderer {
     for (const e of events) {
       switch (e.type) {
         case "step":
-          this.mouseSlide = { from: e.from, to: e.to, start: now, dur: motion(STEP_MS) };
+          this.mouseSlide = { from: this.drawnFrom(e.from), to: e.to, start: now, dur: motion(STEP_MS) };
           break;
         case "push": {
           const d = { x: Math.sign(e.to.x - e.from.x), y: Math.sign(e.to.y - e.from.y) };
           const mouseFrom = { x: e.from.x - d.x, y: e.from.y - d.y };
-          this.mouseSlide = { from: mouseFrom, to: e.from, start: now, dur: motion(STEP_MS) };
+          this.mouseSlide = { from: this.drawnFrom(mouseFrom), to: e.from, start: now, dur: motion(STEP_MS) };
           for (let i = 1; i <= e.length; i++) {
             const to = { x: e.from.x + d.x * i, y: e.from.y + d.y * i };
             this.blockSlides.push({ from: { x: to.x - d.x, y: to.y - d.y }, to, start: now, dur: motion(STEP_MS) });
@@ -122,6 +127,13 @@ export class Renderer {
     }
   }
 
+  /** Where a new mouse slide should start: where the mouse is drawn, if that's next to `from`, else `from`. */
+  private drawnFrom(from: Point): Point {
+    const d = this.mouseDrawn;
+    if (!d || Math.abs(d.x - from.x) > 1 || Math.abs(d.y - from.y) > 1) return from;
+    return { ...d };
+  }
+
   private slidePos(slide: Slide | undefined | null, fallback: Point, now: number): Point {
     if (!slide || slide.to.x !== fallback.x || slide.to.y !== fallback.y) return fallback;
     const t = slide.dur === 0 ? 1 : easeOut(clamp01((now - slide.start) / slide.dur));
@@ -137,20 +149,7 @@ export class Renderer {
     ctx.save();
     ctx.translate(shake.x, shake.y);
 
-    // Furniture stands on the floor, so its cells get floor drawn under them.
-    const furnished = new Set<number>();
-    for (const p of s.props) {
-      const { w, h } = PROPS[p.kind];
-      for (let y = p.y; y < p.y + h; y++) for (let x = p.x; x < p.x + w; x++) furnished.add(y * s.width + x);
-    }
-    for (let y = 0; y < s.height; y++) {
-      for (let x = 0; x < s.width; x++) {
-        const t = tileAt(s, x, y);
-        if (t === "wall" && !furnished.has(y * s.width + x)) drawWall(ctx, x * cell, y * cell, cell, this.theme);
-        else drawFloor(ctx, x * cell, y * cell, cell, x, y, this.theme);
-      }
-    }
-    for (const p of s.props) drawProp(ctx, p, cell);
+    ctx.drawImage(this.background(s), 0, 0);
 
     this.blockSlides = this.blockSlides.filter((b) => now - b.start < b.dur);
     const sliding = new Map(this.blockSlides.map((b) => [`${b.to.x},${b.to.y}`, b]));
@@ -174,6 +173,7 @@ export class Renderer {
     }
 
     let m = this.slidePos(this.mouseSlide, s.mouse, now);
+    this.mouseDrawn = m;
     if (this.bump) {
       const t = (now - this.bump.start) / BUMP_MS;
       if (t >= 1) this.bump = null;
@@ -207,6 +207,38 @@ export class Renderer {
       ctx.globalAlpha = 1;
     }
     ctx.restore();
+  }
+
+  /**
+   * Floor, walls and furniture, which don't change during a level: drawn once into their own canvas and
+   * copied each frame, so a frame only draws what moves.
+   */
+  private background(s: State): HTMLCanvasElement {
+    const key = `${s.levelIndex}|${s.width}x${s.height}|${this.cell}|${this.theme.name}|${s.props.map((p) => `${p.kind}${p.x},${p.y}`).join(";")}`;
+    if (this.backgroundCanvas && this.backgroundKey === key) return this.backgroundCanvas;
+    const { cell } = this;
+    const canvas = this.backgroundCanvas ?? document.createElement("canvas");
+    canvas.width = s.width * cell;
+    canvas.height = s.height * cell;
+    const ctx = canvas.getContext("2d")!;
+    ctx.imageSmoothingEnabled = false;
+    // Furniture stands on the floor, so its cells get floor drawn under them.
+    const furnished = new Set<number>();
+    for (const p of s.props) {
+      const { w, h } = PROPS[p.kind];
+      for (let y = p.y; y < p.y + h; y++) for (let x = p.x; x < p.x + w; x++) furnished.add(y * s.width + x);
+    }
+    for (let y = 0; y < s.height; y++) {
+      for (let x = 0; x < s.width; x++) {
+        const t = tileAt(s, x, y);
+        if (t === "wall" && !furnished.has(y * s.width + x)) drawWall(ctx, x * cell, y * cell, cell, this.theme);
+        else drawFloor(ctx, x * cell, y * cell, cell, x, y, this.theme);
+      }
+    }
+    for (const p of s.props) drawProp(ctx, p, cell);
+    this.backgroundCanvas = canvas;
+    this.backgroundKey = key;
+    return canvas;
   }
 
   /** Scale for something that just appeared: grows past full size, then settles. */
