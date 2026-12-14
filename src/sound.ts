@@ -97,12 +97,19 @@ const SOUNDS: Record<SoundName, Voice[]> = {
     ...[C5, E5, G5, C6].map((f, i) => tone("triangle", f, f, i * 0.06, 0.12, 0.22)),
     ...[E6, G5 * 2, C6 * 2].map((f, i) => tone("sine", f, f, 0.2 + i * 0.05, 0.1, 0.07)),
   ],
-  // Nom: two chewy blips and a bright ding.
-  eat: [
-    tone("square", 300, 520, 0, 0.06, 0.1, { filter: { type: "lowpass", from: 1200 } }),
-    tone("square", 340, 580, 0.08, 0.06, 0.1, { filter: { type: "lowpass", from: 1200 } }),
-    tone("sine", C6 * 1.5, C6 * 1.5, 0.15, 0.18, 0.16),
-  ],
+  // Munching: five crunchy bites, each a body of gritty noise over a jaw thump, scattered with sharp crackles of
+  // different pitch, each bite a little different in pitch.
+  eat: [1, 0.82, 1.12, 0.9, 1.05].flatMap((p, i) => {
+    const at = i * 0.16;
+    return [
+      noise({ type: "bandpass", from: 2400 * p, to: 800 * p, q: 1 }, at, 0.13, 0.8, { tremolo: 70 }),
+      noise({ type: "lowpass", from: 900 * p, to: 200, q: 0.8 }, at, 0.1, 0.6),
+      tone("sine", 160 * p, 80 * p, at, 0.07, 0.35),
+      ...[0, 0.025, 0.045, 0.075, 0.1].map((o, j) =>
+        noise({ type: "bandpass", from: [3800, 2600, 4600, 3000, 2200][j] * p, q: 3 }, at + o, 0.018, 0.55),
+      ),
+    ];
+  }),
   // A cartoon poof: a soft boom, a falling slide whistle, then a little boing.
   caught: [
     noise({ type: "lowpass", from: 1400, to: 120, q: 0.8 }, 0, 0.45, 0.55, { attack: 0.005 }),
