@@ -241,7 +241,7 @@ button {
   background: var(--butter);
   display: grid;
   place-items: center;
-  transition: transform 60ms ease-out, background-color 60ms;
+  transition: box-shadow 60ms ease-out, background-color 60ms;
 }
 
 .dpad-btn.up {
@@ -299,20 +299,17 @@ button {
   border-right-width: 0;
 }
 
+/* Pressed: the key sinks into the cross. It stays in place, darkens, takes a shadow under its top lip,
+   and its arrow drops a little. */
 .dpad-btn.pressed {
-  background: #ffe38f;
+  background: #f2c443;
+  box-shadow: inset 0 5px 0 rgb(0 0 0 / 0.16);
 }
-.dpad-btn.up.pressed {
-  transform: translateY(-3px);
+.dpad-btn span {
+  transition: transform 60ms ease-out;
 }
-.dpad-btn.down.pressed {
-  transform: translateY(3px);
-}
-.dpad-btn.left.pressed {
-  transform: translateX(-3px);
-}
-.dpad-btn.right.pressed {
-  transform: translateX(3px);
+.dpad-btn.pressed span {
+  transform: translateY(2px);
 }
 
 /* ---- Overlays ---- */
@@ -485,6 +482,7 @@ button {
     animation: none;
   }
   .dpad-btn,
+  .dpad-btn span,
   .btn {
     transition: none;
   }
