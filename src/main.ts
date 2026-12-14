@@ -7,6 +7,7 @@ import { SPRITE_PX } from "./sprites.ts";
 import { CAT_INTERVAL, loadProgress, loadSettings, saveProgress, saveSettings, type Settings, type Speed } from "./settings.ts";
 import { Sound } from "./sound.ts";
 import { themeFor } from "./themes.ts";
+import { applyWaitingUpdate, registerPwa } from "./pwa.ts";
 
 type Screen = "title" | "playing" | "paused" | "level-clear" | "game-over";
 
@@ -136,6 +137,7 @@ function setBehindInert(inert: boolean): void {
 
 function showTitle(): void {
   screen = "title";
+  applyWaitingUpdate();
   const actions: Action[] = [];
   if (progress.level > 0) {
     actions.push({ label: `Keep playing level ${progress.level + 1}`, primary: true, onClick: () => startLevel(progress.level) });
@@ -395,3 +397,5 @@ if (import.meta.env.DEV) {
     },
   });
 }
+
+registerPwa(() => screen === "title");
