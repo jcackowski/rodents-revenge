@@ -8,6 +8,7 @@ import { CAT_INTERVAL, loadProgress, loadSettings, saveProgress, saveSettings, t
 import { Sound } from "./sound.ts";
 import { themeFor } from "./themes.ts";
 import { registerPwa, reloadToUpdate } from "./pwa.ts";
+import { levelNumber, startTracking, track, trackView } from "./analytics.ts";
 
 type Screen = "title" | "playing" | "paused" | "level-clear" | "game-over";
 
@@ -41,6 +42,8 @@ let screen: Screen = "title";
 let transposed = false;
 let state: State = newGame(progress.level, 0);
 let facing: Dir = "right";
+/** Whether the level is being ended with Finish level, not by eating the last cheese. */
+let finishing = false;
 
 function newGame(levelIndex: number, score: number): State {
   renderer.theme = themeFor(levelIndex);
@@ -103,6 +106,8 @@ function updateHud(): void {
 
 interface Action {
   label: string;
+  /** Its `data-track` name for usage analytics. */
+  track: string;
   primary?: boolean;
   onClick: () => void;
 }
@@ -118,6 +123,7 @@ function showOverlay(opts: { title: string; text?: string; logo?: boolean; actio
     b.type = "button";
     b.className = a.primary ? "btn btn-primary" : "btn";
     b.textContent = a.label;
+    b.dataset.track = a.track;
     b.addEventListener("click", () => {
       sound.unlock();
       sound.play("click");
@@ -168,14 +174,15 @@ function setBehindInert(inert: boolean): void {
 
 function showTitle(): void {
   screen = "title";
+  trackView("title");
   const actions: Action[] = [];
   if (progress.level > 0) {
-    actions.push({ label: `Keep playing level ${progress.level + 1}`, primary: true, onClick: () => startLevel(progress.level) });
-    actions.push({ label: "Start from level 1", onClick: () => startLevel(0) });
+    actions.push({ label: `Keep playing level ${progress.level + 1}`, track: "continue", primary: true, onClick: () => startLevel(progress.level, 0, "continue") });
+    actions.push({ label: "Start from level 1", track: "start_from_level_1", onClick: () => startLevel(0, 0, "from_start") });
   } else {
-    actions.push({ label: "Play", primary: true, onClick: () => startLevel(0) });
+    actions.push({ label: "Play", track: "play", primary: true, onClick: () => startLevel(0, 0, "play") });
   }
-  actions.push({ label: "Settings", onClick: () => showSettings(showTitle) });
+  actions.push({ label: "Settings", track: "settings", onClick: () => showSettings(showTitle) });
   showOverlay({
     title: "Whisker Trap",
     logo: true,
@@ -184,28 +191,41 @@ function showTitle(): void {
   });
 }
 
-function startLevel(levelIndex: number, score = 0): void {
+type StartSource = "play" | "continue" | "from_start" | "next" | "replay" | "retry" | "restart";
+
+function startLevel(levelIndex: number, score: number, source: StartSource): void {
   state = newGame(levelIndex, score);
+  finishing = false;
   layout();
   renderer.play(state.events, performance.now(), state.catInterval);
   hudKey = "";
   updateHud();
   hideOverlay();
   screen = "playing";
+  trackView("playing");
+  track("start_level", { target: levelNumber(levelIndex), source });
   sound.play("meow");
 }
 
 function pause(): void {
   if (screen !== "playing") return;
   screen = "paused";
+  trackView("paused");
   input.releaseAll();
   showOverlay({
     title: "Paused",
     actions: [
-      { label: "Keep playing", primary: true, onClick: resume },
-      { label: "Start this level again", onClick: () => startLevel(state.levelIndex, state.score) },
-      { label: "Settings", onClick: () => showSettings(pauseAgain) },
-      { label: "Back to title", onClick: showTitle },
+      { label: "Keep playing", track: "keep_playing", primary: true, onClick: resume },
+      { label: "Start this level again", track: "restart_level", onClick: () => startLevel(state.levelIndex, state.score, "restart") },
+      { label: "Settings", track: "settings", onClick: () => showSettings(pauseAgain) },
+      {
+        label: "Back to title",
+        track: "back_to_title",
+        onClick: () => {
+          track("leave_level", { target: levelNumber(state.levelIndex) });
+          showTitle();
+        },
+      },
     ],
   });
 }
@@ -218,13 +238,21 @@ function pauseAgain(): void {
 function resume(): void {
   hideOverlay();
   screen = "playing";
+  trackView("playing");
   last = performance.now();
 }
 
 function showSettings(back: () => void): void {
+  trackView("settings");
   const body = document.createElement("div");
   body.className = "settings";
-  const group = <T extends string | boolean>(label: string, options: [T, string][], get: () => T, set: (v: T) => void) => {
+  const group = <T extends string | boolean>(
+    label: string,
+    key: SettingName,
+    options: [T, string][],
+    get: () => T,
+    set: (v: T) => void,
+  ) => {
     const row = document.createElement("div");
     row.className = "setting";
     row.setAttribute("role", "group");
@@ -245,6 +273,7 @@ function showSettings(back: () => void): void {
       sync();
       b.addEventListener("click", () => {
         set(value);
+        track("change_setting", { target: key, variant: settingValue(value) });
         saveSettings(settings);
         applySettings();
         choices.querySelectorAll<HTMLButtonElement>(".choice").forEach((c) => c.dispatchEvent(new Event("sync")));
@@ -257,12 +286,21 @@ function showSettings(back: () => void): void {
     row.append(choices);
     body.append(row);
   };
-  group<Speed>("Cat speed", [["slow", "Slow"], ["normal", "Normal"], ["fast", "Fast"]], () => settings.speed, (v) => (settings.speed = v));
-  group<boolean>("Arrow buttons", [[true, "On"], [false, "Off"]], () => settings.dpad, (v) => (settings.dpad = v));
-  group<boolean>("Swipe to move", [[true, "On"], [false, "Off"]], () => settings.swipe, (v) => (settings.swipe = v));
-  group<"left" | "right">("Buttons on the", [["left", "Left"], ["right", "Right"]], () => settings.dpadSide, (v) => (settings.dpadSide = v));
-  group<boolean>("Sound", [[true, "On"], [false, "Off"]], () => settings.sound, (v) => (settings.sound = v));
-  showOverlay({ title: "Settings", body, actions: [{ label: "Done", primary: true, onClick: back }] });
+  group<Speed>("Cat speed", "cat_speed", [["slow", "Slow"], ["normal", "Normal"], ["fast", "Fast"]], () => settings.speed, (v) => (settings.speed = v));
+  group<boolean>("Arrow buttons", "arrow_buttons", [[true, "On"], [false, "Off"]], () => settings.dpad, (v) => (settings.dpad = v));
+  group<boolean>("Swipe to move", "swipe", [[true, "On"], [false, "Off"]], () => settings.swipe, (v) => (settings.swipe = v));
+  group<"left" | "right">("Buttons on the", "buttons_side", [["left", "Left"], ["right", "Right"]], () => settings.dpadSide, (v) => (settings.dpadSide = v));
+  group<boolean>("Sound", "sound", [[true, "On"], [false, "Off"]], () => settings.sound, (v) => (settings.sound = v));
+  showOverlay({ title: "Settings", body, actions: [{ label: "Done", track: "settings_done", primary: true, onClick: back }] });
+}
+
+type SettingName = "cat_speed" | "arrow_buttons" | "swipe" | "buttons_side" | "sound";
+
+/** A setting's value as reported: on or off for switches, its own name otherwise. */
+function settingValue(value: string | boolean): "slow" | "normal" | "fast" | "on" | "off" | "left" | "right" {
+  if (value === true) return "on";
+  if (value === false) return "off";
+  return value as "slow" | "normal" | "fast" | "left" | "right";
 }
 
 function applySettings(): void {
@@ -285,8 +323,10 @@ function apply(next: State, now: number): void {
   if (screen !== "playing") return;
   if (state.phase === "level-clear") {
     screen = "level-clear";
+    trackView("level_clear");
     input.releaseAll();
     const levelIndex = state.levelIndex;
+    track("clear_level", { target: levelNumber(levelIndex), variant: String(state.lives), result: finishing ? "finished" : "all_cheese" });
     const score = state.score;
     const breakdown = `Level bonus: ${LEVEL_BONUS}.`;
     const isLast = levelIndex === LEVELS.length - 1;
@@ -299,17 +339,19 @@ function apply(next: State, now: number): void {
           ? {
               title: "You cleared every level!",
               text: `${breakdown} Final score: ${score}. Best so far: ${progress.best}.`,
-              actions: [{ label: "Play again from level 1", primary: true, onClick: () => startLevel(0) }],
+              actions: [{ label: "Play again from level 1", track: "play_again", primary: true, onClick: () => startLevel(0, 0, "replay") }],
             }
           : {
               title: `Level ${levelIndex + 1} cleared`,
               text: `${breakdown} Score: ${score}.`,
-              actions: [{ label: `Play level ${levelIndex + 2}`, primary: true, onClick: () => startLevel(levelIndex + 1, score) }],
+              actions: [{ label: `Play level ${levelIndex + 2}`, track: "next_level", primary: true, onClick: () => startLevel(levelIndex + 1, score, "next") }],
             },
       );
     }, 1800);
   } else if (state.phase === "game-over") {
     screen = "game-over";
+    trackView("game_over");
+    track("lose_level", { target: levelNumber(state.levelIndex) });
     input.releaseAll();
     progress.best = Math.max(progress.best, state.score);
     saveProgress(progress);
@@ -317,8 +359,8 @@ function apply(next: State, now: number): void {
       title: "Out of lives",
       text: `The cats won this time. Level ${state.levelIndex + 1} starts again with three lives.`,
       actions: [
-        { label: "Try again", primary: true, onClick: () => startLevel(state.levelIndex) },
-        { label: "Back to title", onClick: showTitle },
+        { label: "Try again", track: "try_again", primary: true, onClick: () => startLevel(state.levelIndex, 0, "retry") },
+        { label: "Back to title", track: "back_to_title", onClick: showTitle },
       ],
     });
   }
@@ -387,7 +429,9 @@ input.dpadEnabled = settings.dpad;
 input.swipeEnabled = settings.swipe;
 
 finishBtn.addEventListener("click", () => {
-  if (screen === "playing") apply(finishLevel(state), performance.now());
+  if (screen !== "playing") return;
+  finishing = true;
+  apply(finishLevel(state), performance.now());
 });
 
 $("pause-btn").addEventListener("click", () => {
@@ -408,6 +452,7 @@ function frame(now: number): void {
   requestAnimationFrame(frame);
 }
 
+startTracking();
 layout();
 updateHud();
 showTitle();

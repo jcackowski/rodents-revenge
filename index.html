@@ -36,6 +36,7 @@
     <link rel="icon" type="image/png" href="/icons/favicon-64.png" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <link rel="stylesheet" href="/src/style.css" />
+    <script src="/gtm-init.js"></script>
   </head>
   <body>
     <main id="app" class="app" data-layout="landscape">
@@ -48,10 +49,10 @@
           <p class="hud-level" id="hud-level">Level 1</p>
           <p class="hud-score"><span class="sr-only">Score </span><span id="hud-score">0</span></p>
           <p class="hud-lives" id="hud-lives" aria-label="3 lives left"></p>
-          <button class="pause-btn" id="pause-btn" type="button" aria-label="Pause">
+          <button class="pause-btn" id="pause-btn" type="button" data-track="pause" aria-label="Pause">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1" /><rect x="14" y="4" width="5" height="16" rx="1" /></svg>
           </button>
-          <button class="btn finish-btn" id="finish-btn" type="button" hidden>Finish level</button>
+          <button class="btn finish-btn" id="finish-btn" type="button" data-track="finish_level" hidden>Finish level</button>
         </div>
 
         <div class="dpad" id="dpad" role="group" aria-label="Move the mouse">
@@ -68,8 +69,8 @@
           <section class="update-banner" id="update-banner" aria-label="Game update" hidden>
             <p id="update-banner-text"></p>
             <div class="update-banner-actions">
-              <button class="update-banner-refresh" id="update-refresh" type="button">Refresh</button>
-              <button class="update-banner-dismiss" id="update-dismiss" type="button" aria-label="Dismiss">
+              <button class="update-banner-refresh" id="update-refresh" type="button" data-track="update_refresh">Refresh</button>
+              <button class="update-banner-dismiss" id="update-dismiss" type="button" data-track="update_dismiss" aria-label="Dismiss">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
               </button>
             </div>
