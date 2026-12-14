@@ -36,6 +36,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ["**/*.{html,js,css,png}"],
+        // Only link previews fetch the share image; players never need it offline.
+        globIgnores: ["og-image.png"],
       },
     }),
   ],

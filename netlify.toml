@@ -9,8 +9,6 @@ for = "/*"
 # No other site may show the game in a frame.
 Content-Security-Policy = "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
 X-Content-Type-Options = "nosniff"
-# Search engines: never index the game, follow its links, or keep copies.
-X-Robots-Tag = "noindex, nofollow, noarchive, nosnippet, noimageindex"
 
 # The service worker must be checked for updates on every visit, or a new version can't reach the iPad.
 [[headers]]
