@@ -68,7 +68,35 @@ const G4 = 392;
 const E4 = 329.63;
 const C4 = 261.63;
 
-const SOUNDS: Record<SoundName, Voice[]> = {
+// The five bites of the munch, each a body of gritty noise over a jaw thump, scattered with sharp crackles: each
+// bite has its own pitch and its own order of crackles.
+const BITE_PITCHES = [1, 0.72, 1.3, 0.85, 1.15];
+const CRACKLES = [3000, 2100, 3600, 2400, 1800];
+
+const bite = (b: number, at: number): Voice[] => {
+  const p = BITE_PITCHES[b];
+  return [
+    noise({ type: "bandpass", from: 2000 * p, to: 700 * p, q: 1.8 }, at, 0.13, 0.65, { tremolo: 70 }),
+    noise({ type: "lowpass", from: 900 * p, to: 200, q: 0.8 }, at, 0.1, 0.5),
+    tone("sine", 160 * p, 80 * p, at, 0.07, 0.28),
+    ...[0, 0.025, 0.045, 0.075, 0.1].map((o, j) =>
+      noise({ type: "bandpass", from: CRACKLES[(j + b) % 5] * p, q: 2.2 }, at + o, 0.022, 0.38),
+    ),
+  ];
+};
+
+/** All five bites, shuffled. */
+const eatBites = (): Voice[] => {
+  const order = BITE_PITCHES.map((_, b) => b);
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return order.flatMap((b, i) => bite(b, i * 0.16));
+};
+
+/** Most effects are fixed; one given as a function is built afresh each time it plays. */
+const SOUNDS: Record<SoundName, Voice[] | (() => Voice[])> = {
   // A light patter: a tick of bright noise and a tiny high blip.
   step: [
     noise({ type: "bandpass", from: 3200, q: 1.5 }, 0, 0.03, 0.18),
@@ -97,19 +125,8 @@ const SOUNDS: Record<SoundName, Voice[]> = {
     ...[C5, E5, G5, C6].map((f, i) => tone("triangle", f, f, i * 0.06, 0.12, 0.22)),
     ...[E6, G5 * 2, C6 * 2].map((f, i) => tone("sine", f, f, 0.2 + i * 0.05, 0.1, 0.07)),
   ],
-  // Munching: five crunchy bites, each a body of gritty noise over a jaw thump, scattered with sharp crackles of
-  // different pitch, each bite a little different in pitch.
-  eat: [1, 0.82, 1.12, 0.9, 1.05].flatMap((p, i) => {
-    const at = i * 0.16;
-    return [
-      noise({ type: "bandpass", from: 2400 * p, to: 800 * p, q: 1 }, at, 0.13, 0.8, { tremolo: 70 }),
-      noise({ type: "lowpass", from: 900 * p, to: 200, q: 0.8 }, at, 0.1, 0.6),
-      tone("sine", 160 * p, 80 * p, at, 0.07, 0.35),
-      ...[0, 0.025, 0.045, 0.075, 0.1].map((o, j) =>
-        noise({ type: "bandpass", from: [3800, 2600, 4600, 3000, 2200][j] * p, q: 3 }, at + o, 0.018, 0.55),
-      ),
-    ];
-  }),
+  // Munching: five crunchy bites in a new random order each time (see `eatBites`).
+  eat: eatBites,
   // A cartoon poof: a soft boom, a falling slide whistle, then a little boing.
   caught: [
     noise({ type: "lowpass", from: 1400, to: 120, q: 0.8 }, 0, 0.45, 0.55, { attack: 0.005 }),
@@ -168,7 +185,8 @@ export class Sound {
     // Alternate footsteps slightly in pitch, so walking doesn't sound like one note.
     const detune = name === "step" ? (this.steps++ % 2 === 0 ? 1 : 0.86) : pitch;
     const t0 = this.ctx.currentTime + 0.005;
-    for (const v of SOUNDS[name]) this.voice(v, t0, detune);
+    const effect = SOUNDS[name];
+    for (const v of typeof effect === "function" ? effect() : effect) this.voice(v, t0, detune);
   }
 
   private voice(v: Voice, t0: number, detune: number): void {
