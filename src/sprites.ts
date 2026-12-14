@@ -1,0 +1,243 @@
+import type { Dir } from "./game/types.ts";
+
+/** Sprites are 16 by 16 art pixels, drawn at a whole number of device pixels per art pixel. */
+export const SPRITE_PX = 16;
+
+export const PALETTE: Record<string, string> = {
+  k: "#2b1b3a", // outline, plum ink
+  e: "#2b1b3a", // eyes
+  g: "#d9d3e6", // mouse fur
+  G: "#a99fc0", // mouse shade
+  p: "#ff9fb2", // pink: ears, nose, tail
+  w: "#f4f1fa", // white: highlight, cat belly
+  c: "#9aa3c2", // cat fur
+  C: "#6d7697", // cat stripes and shade
+  r: "#ff9fb2", // cat ear and nose
+  y: "#c9f27a", // cat eyes
+  Y: "#e0a92a", // cheese shade
+  o: "#d18f17", // cheese holes
+  q: "#ffd45c", // cheese
+  h: "#f2c27a", // crate highlight
+  H: "#d99a55", // crate plank
+  d: "#a8692f", // crate gap
+  D: "#7d4a22", // crate shade
+  n: "#5a3a1e", // crate nail
+  s: "#7486b8", // wall highlight
+  S: "#4a5a8c", // wall stone
+  m: "#33406a", // wall mortar
+};
+
+export const ART: Record<string, string[]> = {
+  mouse: [
+    "................",
+    "................",
+    "................",
+    "........kkk.....",
+    ".......kpppk....",
+    ".......kpppk.kk.",
+    ".....kkkkpkkkgk.",
+    "....kgggggggwekk",
+    "...kgggggggggggp",
+    "...kggggggggggk.",
+    "..kggggggggggGk.",
+    ".pkGgggggggGGk..",
+    "p.kGGGGGGGGGk...",
+    "p..kpk...kpk....",
+    ".pp.............",
+    "................",
+  ],
+  cat: [
+    "................",
+    "...kk......kk...",
+    "...krk....krk...",
+    "...krckkkkcrk...",
+    "..kccCcCCcCcck..",
+    "..kcccccccccck..",
+    "..kcyyccccyyck..",
+    "..kcyeccccyeck..",
+    "..kccccrrcccck..",
+    "...kcccCCccck...",
+    "..kcccccccccck..",
+    "..kccwwwwwwcck..",
+    "..kccwwwwwwcck..",
+    "..kCcwwwwwwcCk..",
+    "...kCCkCCkCCk...",
+    "....kk.kk.kk....",
+  ],
+  catAsleep: [
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+    ".........k...k..",
+    ".....kkkkckkkck.",
+    "...kkccccccccck.",
+    "..kccccccccccck.",
+    ".kcCcCcccccccck.",
+    "kcccCcccccekeck.",
+    "kCcccccccccrccCk",
+    ".kCccccccccccCk.",
+    "..kCCccccccCCk..",
+    "...kkCCCCCCkk...",
+    ".....kkkkkk.....",
+  ],
+  cheese: [
+    "................",
+    "................",
+    "................",
+    "................",
+    "............kk..",
+    "..........kkqqk.",
+    "........kkqqqqk.",
+    "......kkqqqoqqk.",
+    "....kkqqqqqqqqk.",
+    "..kkqqqqqqqqqqk.",
+    ".kqqqqqoqqqqqqk.",
+    ".kqqqqqqqqqoqqk.",
+    ".kqqoqqqqqqqqqk.",
+    ".kYYYYYYYoYYYYk.",
+    "..kkkkkkkkkkkk..",
+    "................",
+  ],
+  block: [
+    ".kkkkkkkkkkkkkk.",
+    "khhhhhhhhhhhhhhk",
+    "khnHHHHHHHHHHndk",
+    "khHHHHHHHHHHHHdk",
+    "kdddddddddddddDk",
+    "khHHHHHHHHHHHHdk",
+    "khHHHHHHHHHHHHdk",
+    "khHHHHHHHHHHHHdk",
+    "kdddddddddddddDk",
+    "khHHHHHHHHHHHHdk",
+    "khHHHHHHHHHHHHdk",
+    "khHHHHHHHHHHHHdk",
+    "kdddddddddddddDk",
+    "khnHHHHHHHHHHndk",
+    "kDDDDDDDDDDDDDDk",
+    ".kkkkkkkkkkkkkk.",
+  ],
+  wall: [
+    "sssssssmsssssssm",
+    "SSSSSSSmSSSSSSSm",
+    "SSSSSSSmSSSSSSSm",
+    "SSSSSSSmSSSSSSSm",
+    "SSSSSSSmSSSSSSSm",
+    "SSSSSSSmSSSSSSSm",
+    "SSSSSSSmSSSSSSSm",
+    "mmmmmmmmmmmmmmmm",
+    "sssmsssssssmssss",
+    "SSSmSSSSSSSmSSSS",
+    "SSSmSSSSSSSmSSSS",
+    "SSSmSSSSSSSmSSSS",
+    "SSSmSSSSSSSmSSSS",
+    "SSSmSSSSSSSmSSSS",
+    "SSSmSSSSSSSmSSSS",
+    "mmmmmmmmmmmmmmmm",
+  ],
+};
+
+const FLOOR_A = "#a8d5ba";
+const FLOOR_B = "#93c7a8";
+const FLOOR_FLECK = "#c4e6cf";
+
+type Sprite = HTMLCanvasElement;
+const cache = new Map<string, Sprite>();
+
+function sprite(name: string): Sprite {
+  let c = cache.get(name);
+  if (c) return c;
+  c = document.createElement("canvas");
+  c.width = SPRITE_PX;
+  c.height = SPRITE_PX;
+  const ctx = c.getContext("2d")!;
+  ART[name].forEach((row, y) => {
+    [...row].forEach((ch, x) => {
+      if (ch === ".") return;
+      ctx.fillStyle = PALETTE[ch];
+      ctx.fillRect(x, y, 1, 1);
+    });
+  });
+  cache.set(name, c);
+  return c;
+}
+
+/** Linoleum checks with a few pale flecks, the same for a cell every frame. */
+export function drawFloor(ctx: CanvasRenderingContext2D, x: number, y: number, cell: number, gx: number, gy: number): void {
+  ctx.fillStyle = (gx + gy) % 2 === 0 ? FLOOR_A : FLOOR_B;
+  ctx.fillRect(x, y, cell, cell);
+  const u = cell / SPRITE_PX;
+  ctx.fillStyle = FLOOR_FLECK;
+  let h = (gx * 73856093) ^ (gy * 19349663);
+  for (let i = 0; i < 3; i++) {
+    h = (h * 1103515245 + 12345) & 0x7fffffff;
+    const fx = h % 14;
+    const fy = (h >> 8) % 14;
+    ctx.fillRect(x + (fx + 1) * u, y + (fy + 1) * u, u, u);
+  }
+}
+
+export function drawWall(ctx: CanvasRenderingContext2D, x: number, y: number, cell: number, _gx: number, _gy: number): void {
+  ctx.drawImage(sprite("wall"), x, y, cell, cell);
+}
+
+export function drawBlock(ctx: CanvasRenderingContext2D, x: number, y: number, cell: number): void {
+  ctx.drawImage(sprite("block"), x, y, cell, cell);
+}
+
+function drawScaled(ctx: CanvasRenderingContext2D, img: Sprite, x: number, y: number, cell: number, sx: number, sy: number, flip = false): void {
+  ctx.save();
+  // Scale about the bottom centre, so things grow up from the floor.
+  ctx.translate(x + cell / 2, y + cell);
+  ctx.scale(flip ? -sx : sx, sy);
+  ctx.drawImage(img, -cell / 2, -cell, cell, cell);
+  ctx.restore();
+}
+
+export function drawCheese(ctx: CanvasRenderingContext2D, x: number, y: number, cell: number, scale: number): void {
+  drawScaled(ctx, sprite("cheese"), x, y, cell, scale, scale);
+}
+
+export function drawCat(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  cell: number,
+  asleep: boolean,
+  now: number,
+  scale: number,
+  id: number,
+  still: boolean,
+): void {
+  const u = cell / SPRITE_PX;
+  if (asleep) {
+    const breathe = still ? 1 : 1 + 0.04 * Math.sin(now / 500 + id);
+    drawScaled(ctx, sprite("catAsleep"), x, y, cell, scale, scale * breathe);
+    const t = still ? 0.5 : ((now / 1400 + id * 0.37) % 1);
+    ctx.globalAlpha = still ? 1 : Math.sin(t * Math.PI);
+    ctx.font = `900 ${Math.round(cell * 0.42)}px ui-rounded, system-ui, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.lineWidth = Math.max(2, u * 1.5);
+    ctx.strokeStyle = "#2b1b3a";
+    ctx.fillStyle = "#fff6e0";
+    const zx = x + cell * (0.7 + t * 0.15);
+    const zy = y + cell * (0.35 - t * 0.3);
+    ctx.strokeText("z", zx, zy);
+    ctx.fillText("z", zx, zy);
+    ctx.globalAlpha = 1;
+    return;
+  }
+  // A one-art-pixel hop every so often, out of step between cats.
+  const hop = still ? 0 : Math.sin(now / 160 + id * 2) > 0.6 ? u : 0;
+  drawScaled(ctx, sprite("cat"), x, y - hop, cell, scale, scale);
+}
+
+let lastFacing: "left" | "right" = "right";
+
+/** `stride` runs 0 to 1 to 0 over a step: the mouse hops and stretches. */
+export function drawMouse(ctx: CanvasRenderingContext2D, x: number, y: number, cell: number, facing: Dir, stride: number): void {
+  if (facing === "left" || facing === "right") lastFacing = facing;
+  const lift = stride * cell * 0.14;
+  drawScaled(ctx, sprite("mouse"), x, y - lift, cell, 1 + stride * 0.06, 1 - stride * 0.04, lastFacing === "left");
+}

@@ -1,0 +1,468 @@
+/* Whisker Trap: a cosy kitchen floor at night. Plum ink around a mint linoleum board, butter yellow for
+   cheese and the things you press. One rounded typeface. The D-pad is the one loud object on screen. */
+:root {
+  --plum: #2b1b3a;
+  --plum-2: #3d2a52;
+  --plum-3: #57406f;
+  --cream: #fff6e0;
+  --cream-dim: #e7d9f0;
+  --butter: #ffd45c;
+  --butter-deep: #d9a521;
+  --mint: #a8d5ba;
+
+  --font: ui-rounded, "SF Pro Rounded", "Nunito", "Varela Round", system-ui, sans-serif;
+  --step-0: 1.125rem; /* 18px body */
+  --step-1: 1.5rem; /* 24px */
+  --step-2: 2rem; /* 32px */
+  --step-3: 2.75rem; /* 44px */
+
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-6: 24px;
+  --s-8: 32px;
+
+  --target-main: 64px;
+  --target-min: 44px;
+  --dpad: clamp(216px, 30vmin, 300px);
+
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--plum);
+  color: var(--cream);
+  font-family: var(--font);
+  font-size: var(--step-0);
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior: none;
+}
+
+body {
+  position: fixed;
+  inset: 0;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  touch-action: none;
+}
+
+:focus-visible {
+  outline: 4px solid var(--cream);
+  outline-offset: 3px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---- Layout ---- */
+
+.app {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  padding: calc(var(--s-4) + var(--safe-t)) calc(var(--s-4) + var(--safe-r)) calc(var(--s-4) + var(--safe-b))
+    calc(var(--s-4) + var(--safe-l));
+  gap: var(--s-4);
+}
+
+.app[data-layout="landscape"] {
+  grid-template-columns: minmax(0, 1fr) calc(var(--dpad) + var(--s-8));
+  grid-template-areas: "board panel";
+}
+
+.app[data-layout="landscape"][data-dpad-side="left"] {
+  grid-template-columns: calc(var(--dpad) + var(--s-8)) minmax(0, 1fr);
+  grid-template-areas: "panel board";
+}
+
+.app[data-layout="portrait"] {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: "hud" "board" "dpad";
+}
+
+.board-area {
+  grid-area: board;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+}
+
+#board {
+  display: block;
+  image-rendering: pixelated;
+  border-radius: 6px;
+  box-shadow:
+    0 0 0 4px var(--plum),
+    0 0 0 8px var(--plum-3);
+}
+
+.panel {
+  grid-area: panel;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 0;
+  padding-block: var(--s-2);
+}
+
+.app[data-layout="portrait"] .panel {
+  display: contents;
+}
+
+/* ---- HUD ---- */
+
+.hud {
+  grid-area: hud;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas:
+    "level pause"
+    "score pause"
+    "lives lives";
+  align-items: center;
+  gap: var(--s-1) var(--s-4);
+  width: 100%;
+}
+
+.app[data-layout="portrait"] .hud {
+  grid-template-columns: auto 1fr auto auto;
+  grid-template-areas: "level score lives pause";
+  gap: var(--s-6);
+}
+
+.hud p {
+  margin: 0;
+}
+
+.hud-level {
+  grid-area: level;
+  font-size: var(--step-1);
+  font-weight: 700;
+  color: var(--cream-dim);
+}
+
+.hud-score {
+  grid-area: score;
+  font-size: var(--step-3);
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--butter);
+}
+
+.hud-lives {
+  grid-area: lives;
+  display: flex;
+  gap: var(--s-2);
+  min-height: 32px;
+}
+
+.hud-lives svg {
+  width: 32px;
+  height: 32px;
+}
+
+.pause-btn {
+  grid-area: pause;
+  width: var(--target-main);
+  height: var(--target-main);
+  display: grid;
+  place-items: center;
+  border: 3px solid var(--cream-dim);
+  border-radius: 16px;
+  background: var(--plum-2);
+}
+
+.pause-btn svg {
+  width: 30px;
+  height: 30px;
+  fill: var(--cream);
+}
+
+.pause-btn:active {
+  background: var(--plum-3);
+}
+
+/* ---- D-pad: a chunky butter-yellow cross ---- */
+
+.dpad {
+  grid-area: dpad;
+  justify-self: center;
+  width: var(--dpad);
+  height: var(--dpad);
+  display: grid;
+  grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+  grid-template-areas:
+    ". up ."
+    "left hub right"
+    ". down .";
+  filter: drop-shadow(0 6px 0 var(--butter-deep)) drop-shadow(0 10px 12px rgb(0 0 0 / 0.35));
+}
+
+.app[data-controls-dpad="off"] .dpad {
+  visibility: hidden;
+}
+
+.dpad-btn {
+  position: relative;
+  border: 0;
+  padding: 0;
+  background: var(--butter);
+  display: grid;
+  place-items: center;
+  transition: transform 60ms ease-out, background-color 60ms;
+}
+
+.dpad-btn.up {
+  grid-area: up;
+  border-radius: 18px 18px 0 0;
+}
+.dpad-btn.down {
+  grid-area: down;
+  border-radius: 0 0 18px 18px;
+}
+.dpad-btn.left {
+  grid-area: left;
+  border-radius: 18px 0 0 18px;
+}
+.dpad-btn.right {
+  grid-area: right;
+  border-radius: 0 18px 18px 0;
+}
+
+.dpad-hub {
+  grid-area: hub;
+  background: var(--butter);
+  display: grid;
+  place-items: center;
+}
+
+.dpad-hub::after {
+  content: "";
+  width: 38%;
+  height: 38%;
+  border-radius: 50%;
+  background: var(--butter-deep);
+}
+
+/* Arrow: a plum triangle pointing outward. */
+.dpad-btn span {
+  width: 0;
+  height: 0;
+  border: 16px solid transparent;
+}
+.dpad-btn.up span {
+  border-bottom: 22px solid var(--plum);
+  border-top-width: 0;
+}
+.dpad-btn.down span {
+  border-top: 22px solid var(--plum);
+  border-bottom-width: 0;
+}
+.dpad-btn.left span {
+  border-right: 22px solid var(--plum);
+  border-left-width: 0;
+}
+.dpad-btn.right span {
+  border-left: 22px solid var(--plum);
+  border-right-width: 0;
+}
+
+.dpad-btn.pressed {
+  background: #ffe38f;
+}
+.dpad-btn.up.pressed {
+  transform: translateY(-3px);
+}
+.dpad-btn.down.pressed {
+  transform: translateY(3px);
+}
+.dpad-btn.left.pressed {
+  transform: translateX(-3px);
+}
+.dpad-btn.right.pressed {
+  transform: translateX(3px);
+}
+
+/* ---- Overlays ---- */
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--s-6);
+  background: rgb(43 27 58 / 0.72);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  z-index: 10;
+}
+
+.overlay[hidden] {
+  display: none;
+}
+
+.card {
+  width: min(520px, 100%);
+  padding: var(--s-8);
+  border-radius: 24px;
+  background: var(--plum-2);
+  border: 4px solid var(--plum-3);
+  text-align: center;
+  box-shadow: 0 12px 0 rgb(0 0 0 / 0.25);
+  animation: card-in 220ms cubic-bezier(0.2, 0.9, 0.3, 1.3);
+}
+
+.card-title {
+  margin: 0 0 var(--s-3);
+  font-size: var(--step-3);
+  font-weight: 900;
+  line-height: 1.1;
+  color: var(--cream);
+}
+
+.card-title.is-logo {
+  font-size: clamp(3rem, 9vmin, 5rem);
+  color: var(--butter);
+  letter-spacing: 0.01em;
+  text-shadow: 0 5px 0 var(--butter-deep);
+}
+
+.card-text {
+  margin: 0 auto var(--s-6);
+  max-width: 34ch;
+  font-size: var(--step-1);
+  line-height: 1.4;
+  color: var(--cream-dim);
+}
+
+.card-text:empty {
+  display: none;
+}
+
+.card-actions {
+  display: grid;
+  gap: var(--s-3);
+}
+
+.btn {
+  min-height: var(--target-main);
+  padding: var(--s-3) var(--s-6);
+  border-radius: 18px;
+  font-size: var(--step-1);
+  font-weight: 800;
+  border: 3px solid var(--cream-dim);
+  background: transparent;
+  transition: transform 60ms ease-out;
+}
+
+.btn-primary {
+  border-color: var(--butter);
+  background: var(--butter);
+  color: var(--plum);
+  box-shadow: 0 5px 0 var(--butter-deep);
+}
+
+.btn:active {
+  transform: translateY(3px);
+}
+
+.btn-primary:active {
+  box-shadow: 0 2px 0 var(--butter-deep);
+}
+
+@keyframes card-in {
+  from {
+    transform: scale(0.92);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    animation: none;
+  }
+  .dpad-btn,
+  .btn {
+    transition: none;
+  }
+}
+
+/* ---- Settings ---- */
+
+.settings {
+  display: grid;
+  gap: var(--s-4);
+  margin-bottom: var(--s-3);
+  text-align: left;
+}
+
+.setting {
+  display: grid;
+  gap: var(--s-2);
+}
+
+.setting-name {
+  margin: 0;
+  font-size: var(--step-0);
+  font-weight: 700;
+  color: var(--cream-dim);
+}
+
+.choices {
+  display: flex;
+  gap: var(--s-2);
+}
+
+.choice {
+  flex: 1;
+  min-height: 56px;
+  border-radius: 14px;
+  border: 3px solid var(--plum-3);
+  background: var(--plum);
+  font-size: var(--step-0);
+  font-weight: 800;
+}
+
+.choice[aria-pressed="true"] {
+  border-color: var(--butter);
+  background: var(--butter);
+  color: var(--plum);
+}
+
+.card:has(.settings) {
+  max-height: calc(100dvh - 2 * var(--s-6));
+  overflow-y: auto;
+  touch-action: pan-y;
+}

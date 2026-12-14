@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#2b1b3a" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Whisker Trap" />
+    <title>Whisker Trap</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <main id="app" class="app" data-layout="landscape">
+      <section class="board-area" id="board-area" aria-label="Game board">
+        <canvas id="board" role="img" aria-label="The board"></canvas>
+      </section>
+
+      <aside class="panel" id="panel" aria-label="Game status and controls">
+        <div class="hud">
+          <p class="hud-level" id="hud-level">Level 1</p>
+          <p class="hud-score"><span class="sr-only">Score </span><span id="hud-score">0</span></p>
+          <p class="hud-lives" id="hud-lives" aria-label="3 lives left"></p>
+          <button class="pause-btn" id="pause-btn" type="button" aria-label="Pause">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1" /><rect x="14" y="4" width="5" height="16" rx="1" /></svg>
+          </button>
+        </div>
+
+        <div class="dpad" id="dpad" role="group" aria-label="Move the mouse">
+          <button class="dpad-btn up" type="button" data-dir="up" aria-label="Up"><span aria-hidden="true"></span></button>
+          <button class="dpad-btn left" type="button" data-dir="left" aria-label="Left"><span aria-hidden="true"></span></button>
+          <span class="dpad-hub" aria-hidden="true"></span>
+          <button class="dpad-btn right" type="button" data-dir="right" aria-label="Right"><span aria-hidden="true"></span></button>
+          <button class="dpad-btn down" type="button" data-dir="down" aria-label="Down"><span aria-hidden="true"></span></button>
+        </div>
+      </aside>
+
+      <div class="overlay" id="overlay" hidden>
+        <div class="card" role="dialog" aria-modal="true" aria-labelledby="overlay-title">
+          <h1 class="card-title" id="overlay-title"></h1>
+          <p class="card-text" id="overlay-text"></p>
+          <div class="card-actions" id="overlay-actions"></div>
+        </div>
+      </div>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

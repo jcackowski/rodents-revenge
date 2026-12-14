@@ -1,0 +1,202 @@
+import type { Dir, GameEvent, Point, State } from "./game/types.ts";
+import { tileAt } from "./game/rules.ts";
+import { drawCat, drawCheese, drawFloor, drawMouse, drawWall, drawBlock, SPRITE_PX } from "./sprites.ts";
+
+interface Slide {
+  from: Point;
+  to: Point;
+  start: number;
+  dur: number;
+}
+
+interface Pop {
+  at: Point;
+  start: number;
+}
+
+interface Floater {
+  at: Point;
+  text: string;
+  start: number;
+}
+
+const STEP_MS = 110;
+const POP_MS = 320;
+const FLOAT_MS = 900;
+const BUMP_MS = 140;
+const CAUGHT_FLASH_MS = 500;
+
+const easeOut = (t: number) => 1 - (1 - t) ** 3;
+const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
+
+/** Draws the board and animates the changes each game event describes. */
+export class Renderer {
+  private ctx: CanvasRenderingContext2D;
+  /** Size of one cell in device pixels. */
+  cell = SPRITE_PX * 2;
+  reducedMotion = false;
+
+  private mouseSlide: Slide | null = null;
+  private catSlides = new Map<number, Slide>();
+  private blockSlides: Slide[] = [];
+  private bump: { dir: Point; start: number } | null = null;
+  private pops: Pop[] = [];
+  private floaters: Floater[] = [];
+  private caughtAt = -Infinity;
+
+  constructor(private canvas: HTMLCanvasElement) {
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Canvas 2D is not available");
+    this.ctx = ctx;
+  }
+
+  /** Sizes the canvas to `cell` device pixels per board cell, shown at CSS size for the screen's pixel ratio. */
+  resize(state: State, cell: number, dpr: number): void {
+    this.cell = cell;
+    this.canvas.width = state.width * cell;
+    this.canvas.height = state.height * cell;
+    this.canvas.style.width = `${(state.width * cell) / dpr}px`;
+    this.canvas.style.height = `${(state.height * cell) / dpr}px`;
+    this.clearAnimations();
+  }
+
+  clearAnimations(): void {
+    this.mouseSlide = null;
+    this.catSlides.clear();
+    this.blockSlides = [];
+    this.bump = null;
+    this.pops = [];
+    this.floaters = [];
+  }
+
+  /** Starts the animations for what just happened. */
+  play(events: GameEvent[], now: number, catInterval: number): void {
+    const motion = (ms: number) => (this.reducedMotion ? 0 : ms);
+    for (const e of events) {
+      switch (e.type) {
+        case "step":
+          this.mouseSlide = { from: e.from, to: e.to, start: now, dur: motion(STEP_MS) };
+          break;
+        case "push": {
+          const d = { x: Math.sign(e.to.x - e.from.x), y: Math.sign(e.to.y - e.from.y) };
+          const mouseFrom = { x: e.from.x - d.x, y: e.from.y - d.y };
+          this.mouseSlide = { from: mouseFrom, to: e.from, start: now, dur: motion(STEP_MS) };
+          for (let i = 1; i <= e.length; i++) {
+            const to = { x: e.from.x + d.x * i, y: e.from.y + d.y * i };
+            this.blockSlides.push({ from: { x: to.x - d.x, y: to.y - d.y }, to, start: now, dur: motion(STEP_MS) });
+          }
+          break;
+        }
+        case "bump":
+          if (!this.reducedMotion) this.bump = { dir: e.at, start: now };
+          break;
+        case "cat-move":
+          this.catSlides.set(e.id, { from: e.from, to: e.to, start: now, dur: motion(Math.min(220, catInterval * 0.6)) });
+          break;
+        case "cheese":
+          for (const at of e.at) this.pops.push({ at, start: now });
+          break;
+        case "eat":
+          this.floaters.push({ at: e.at, text: `+${e.points}`, start: now });
+          break;
+        case "caught":
+          this.caughtAt = now;
+          break;
+        case "respawn":
+          this.mouseSlide = null;
+          break;
+        case "wave":
+          for (const at of e.at) this.pops.push({ at, start: now });
+          break;
+        default:
+          break;
+      }
+    }
+  }
+
+  private slidePos(slide: Slide | undefined | null, fallback: Point, now: number): Point {
+    if (!slide || slide.to.x !== fallback.x || slide.to.y !== fallback.y) return fallback;
+    const t = slide.dur === 0 ? 1 : easeOut(clamp01((now - slide.start) / slide.dur));
+    return { x: slide.from.x + (slide.to.x - slide.from.x) * t, y: slide.from.y + (slide.to.y - slide.from.y) * t };
+  }
+
+  draw(s: State, now: number, facing: Dir): void {
+    const { ctx, cell } = this;
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+
+    for (let y = 0; y < s.height; y++) {
+      for (let x = 0; x < s.width; x++) {
+        const t = tileAt(s, x, y);
+        if (t === "wall") drawWall(ctx, x * cell, y * cell, cell, x, y);
+        else drawFloor(ctx, x * cell, y * cell, cell, x, y);
+      }
+    }
+
+    this.blockSlides = this.blockSlides.filter((b) => now - b.start < b.dur);
+    const sliding = new Map(this.blockSlides.map((b) => [`${b.to.x},${b.to.y}`, b]));
+    this.pops = this.pops.filter((p) => now - p.start < POP_MS);
+
+    for (let y = 0; y < s.height; y++) {
+      for (let x = 0; x < s.width; x++) {
+        const t = tileAt(s, x, y);
+        if (t === "block") {
+          const p = this.slidePos(sliding.get(`${x},${y}`), { x, y }, now);
+          drawBlock(ctx, p.x * cell, p.y * cell, cell);
+        } else if (t === "cheese") {
+          drawCheese(ctx, x * cell, y * cell, cell, this.popScale({ x, y }, now));
+        }
+      }
+    }
+
+    for (const cat of s.cats) {
+      const p = this.slidePos(this.catSlides.get(cat.id), cat, now);
+      drawCat(ctx, p.x * cell, p.y * cell, cell, cat.asleep, now, this.popScale(cat, now), cat.id, this.reducedMotion);
+    }
+
+    let m = this.slidePos(this.mouseSlide, s.mouse, now);
+    if (this.bump) {
+      const t = (now - this.bump.start) / BUMP_MS;
+      if (t >= 1) this.bump = null;
+      else {
+        const amt = Math.sin(t * Math.PI) * 0.12;
+        m = { x: m.x + (this.bump.dir.x - s.mouse.x) * amt, y: m.y + (this.bump.dir.y - s.mouse.y) * amt };
+      }
+    }
+    const moving = this.mouseSlide ? clamp01((now - this.mouseSlide.start) / Math.max(1, this.mouseSlide.dur)) : 1;
+    const caught = s.phase === "caught";
+    if (!caught || Math.floor((now - this.caughtAt) / 120) % 2 === 0) {
+      drawMouse(ctx, m.x * cell, m.y * cell, cell, facing, moving < 1 ? Math.sin(moving * Math.PI) : 0);
+    }
+
+    if (now - this.caughtAt < CAUGHT_FLASH_MS && !this.reducedMotion) {
+      ctx.fillStyle = `rgb(255 90 90 / ${0.35 * (1 - (now - this.caughtAt) / CAUGHT_FLASH_MS)})`;
+      ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    }
+
+    this.floaters = this.floaters.filter((f) => now - f.start < FLOAT_MS);
+    for (const f of this.floaters) {
+      const t = (now - f.start) / FLOAT_MS;
+      const rise = this.reducedMotion ? 0 : t * cell * 0.9;
+      ctx.globalAlpha = 1 - t * t;
+      ctx.font = `900 ${Math.round(cell * 0.5)}px ui-rounded, system-ui, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.lineWidth = Math.max(2, cell / 12);
+      ctx.strokeStyle = "#2b1b3a";
+      ctx.fillStyle = "#ffd45c";
+      const tx = (f.at.x + 0.5) * cell;
+      const ty = (f.at.y + 0.3) * cell - rise;
+      ctx.strokeText(f.text, tx, ty);
+      ctx.fillText(f.text, tx, ty);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  /** Scale for something that just appeared: grows past full size, then settles. */
+  private popScale(at: Point, now: number): number {
+    const pop = this.pops.find((p) => p.at.x === at.x && p.at.y === at.y);
+    if (!pop || this.reducedMotion) return 1;
+    const t = clamp01((now - pop.start) / POP_MS);
+    return t < 0.6 ? easeOut(t / 0.6) * 1.15 : 1.15 - 0.15 * ((t - 0.6) / 0.4);
+  }
+}
