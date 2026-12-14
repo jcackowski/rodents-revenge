@@ -1,0 +1,72 @@
+export type Tile = "floor" | "wall" | "block" | "cheese";
+
+export type Dir = "up" | "down" | "left" | "right";
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+export interface Cat extends Point {
+  id: number;
+  asleep: boolean;
+}
+
+/**
+ * playing: normal play. caught: the mouse was just caught; play resumes when `timer` runs out.
+ * level-clear and game-over wait for the player.
+ */
+export type Phase = "playing" | "caught" | "level-clear" | "game-over";
+
+export type GameEvent =
+  | { type: "step"; from: Point; to: Point }
+  | { type: "push"; from: Point; to: Point; length: number }
+  | { type: "bump"; at: Point }
+  | { type: "cat-move"; id: number; from: Point; to: Point }
+  | { type: "cat-asleep"; id: number; at: Point }
+  | { type: "cat-woke"; id: number; at: Point }
+  | { type: "cheese"; at: Point[] }
+  | { type: "eat"; at: Point; points: number }
+  | { type: "caught"; at: Point }
+  | { type: "respawn"; at: Point }
+  | { type: "wave"; at: Point[] }
+  | { type: "level-clear"; bonus: number }
+  | { type: "game-over" };
+
+export interface Level {
+  name: string;
+  /** Rows of: `#` wall, `o` block, `.` floor, `M` mouse start (on floor). */
+  rows: string[];
+  /** Cats in each wave, in order. */
+  waves: number[];
+}
+
+export interface State {
+  width: number;
+  height: number;
+  /** Row-major, `width * height`. */
+  tiles: Tile[];
+  mouse: Point;
+  start: Point;
+  cats: Cat[];
+  nextCatId: number;
+  lives: number;
+  score: number;
+  levelIndex: number;
+  /** Index into `waves` of the wave on the board, or the last wave sent. */
+  wave: number;
+  waves: number[];
+  phase: Phase;
+  /** Milliseconds left in the `caught` phase. */
+  timer: number;
+  /** Milliseconds until the next wave arrives, or null when none is due. */
+  spawnTimer: number | null;
+  /** Milliseconds since the cats last moved. */
+  catClock: number;
+  /** Milliseconds between cat moves. */
+  catInterval: number;
+  /** Seed for the random number generator, advanced on each draw. */
+  seed: number;
+  /** What happened during the last call that returned this state. */
+  events: GameEvent[];
+}

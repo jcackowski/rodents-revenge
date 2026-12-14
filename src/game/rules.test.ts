@@ -1,0 +1,179 @@
+import { describe, expect, it } from "vitest";
+import { CAUGHT_MS, CHEESE_POINTS, LEVEL_BONUS, WAVE_DELAY_MS, createGame, move, tick, tileAt, transpose } from "./rules.ts";
+import { LEVELS } from "./levels.ts";
+import type { Cat, Level, State } from "./types.ts";
+
+const INTERVAL = 500;
+
+/** A game from rows where `C` marks a cat on floor. Cats placed this way replace the spawned first wave. */
+function game(rows: string[], waves = [0], cats: Partial<Cat>[] = []): State {
+  const marked: Partial<Cat>[] = [];
+  rows.forEach((r, y) => [...r].forEach((ch, x) => ch === "C" && marked.push({ x, y })));
+  const level: Level = { name: "test", rows: rows.map((r) => r.replaceAll("C", ".")), waves };
+  const s = createGame(level, 0, { catInterval: INTERVAL, seed: 1 });
+  const all = [...marked, ...cats.filter((c) => !marked.some((m) => m.x === c.x && m.y === c.y))];
+  s.cats = all.map((c, i) => ({ id: i + 1, x: 0, y: 0, asleep: false, ...c }));
+  s.nextCatId = cats.length + 1;
+  s.events = [];
+  return s;
+}
+
+const row = (s: State, y: number) =>
+  Array.from({ length: s.width }, (_, x) => {
+    if (s.mouse.x === x && s.mouse.y === y) return "M";
+    if (s.cats.some((c) => c.x === x && c.y === y)) return "C";
+    return { floor: ".", wall: "#", block: "o", cheese: "c" }[tileAt(s, x, y)];
+  }).join("");
+
+describe("mouse moves", () => {
+  it("steps onto floor", () => {
+    const s = move(game(["#####", "#M..#", "#####"]), "right");
+    expect(s.mouse).toEqual({ x: 2, y: 1 });
+    expect(s.events[0].type).toBe("step");
+  });
+
+  it("bumps into walls and stays put", () => {
+    const s = move(game(["#####", "#M..#", "#####"]), "up");
+    expect(s.mouse).toEqual({ x: 1, y: 1 });
+    expect(s.events[0].type).toBe("bump");
+  });
+
+  it("pushes a line of blocks into the space after it", () => {
+    const s = move(game(["#######", "#Moo..#", "#######"]), "right");
+    expect(row(s, 1)).toBe("#.Moo.#");
+    expect(s.events[0]).toMatchObject({ type: "push", length: 2 });
+  });
+
+  it("can't push a line that ends at a wall", () => {
+    const start = game(["######", "#Mooo#", "######"]);
+    const s = move(start, "right");
+    expect(row(s, 1)).toBe("#Mooo#");
+    expect(s.events[0].type).toBe("bump");
+  });
+
+  it("can't push blocks onto a cat", () => {
+    const s = move(game(["######", "#Mo..#", "######"], [0], [{ x: 3, y: 1 }]), "right");
+    expect(row(s, 1)).toBe("#MoC.#");
+  });
+
+  it("can't walk into a cat", () => {
+    const s = move(game(["#####", "#M..#", "#####"], [0], [{ x: 2, y: 1 }]), "right");
+    expect(s.mouse).toEqual({ x: 1, y: 1 });
+  });
+
+  it("doesn't change the state it was given", () => {
+    const start = game(["#######", "#Moo..#", "#######"]);
+    move(start, "right");
+    expect(row(start, 1)).toBe("#Moo..#");
+  });
+});
+
+describe("cats", () => {
+  it("move one cell toward the mouse each interval, diagonals included", () => {
+    const s0 = game(["#######", "#M....#", "#.....#", "#....##", "#######"], [0], [{ x: 4, y: 3 }]);
+    const s1 = tick(s0, INTERVAL - 1);
+    expect(s1.cats[0]).toMatchObject({ x: 4, y: 3 });
+    const s2 = tick(s1, 1);
+    expect(s2.cats[0]).toMatchObject({ x: 3, y: 2 });
+  });
+
+  it("catch the mouse by moving onto it, which costs a life", () => {
+    const s = tick(game(["#####", "#M..#", "#####"], [0], [{ x: 2, y: 1 }]), INTERVAL);
+    expect(s.phase).toBe("caught");
+    expect(s.lives).toBe(2);
+  });
+
+  it("fall asleep when boxed in, and the last cat asleep turns the wave to cheese", () => {
+    // The cat at (4,1) can only go to (3,1); pushing the block there boxes it in.
+    const s0 = game(["######", "#Mo.C#", "#oooo#", "######"], [1], [{ x: 4, y: 1 }]);
+    const s = move(s0, "right");
+    expect(s.cats).toHaveLength(0);
+    expect(tileAt(s, 4, 1)).toBe("cheese");
+    expect(s.events.map((e) => e.type)).toEqual(["push", "cat-asleep", "cheese"]);
+  });
+
+  it("wait asleep while another cat of the wave is free, and wake when a cell opens", () => {
+    const rows = ["#########", "#.oC#...#", "#oo##..C#", "#.......#", "#M......#", "#########"];
+    const s0 = game(rows, [2], [{ x: 3, y: 1 }, { x: 7, y: 2 }]);
+    const s1 = tick(s0, INTERVAL);
+    expect(s1.cats.find((c) => c.id === 1)?.asleep).toBe(true);
+    expect(s1.cats).toHaveLength(2);
+    // Open the cell beside the sleeping cat by clearing a block.
+    s1.tiles[1 * s1.width + 2] = "floor";
+    const s2 = tick(s1, INTERVAL);
+    expect(s2.events.some((e) => e.type === "cat-woke")).toBe(true);
+  });
+
+  it("wander when they can't get closer, using the seeded generator", () => {
+    const rows = ["#######", "#M#...#", "#.#...#", "#.#.C.#", "#######"];
+    const a = tick(game(rows, [0], [{ x: 4, y: 3 }]), INTERVAL * 5);
+    const b = tick(game(rows, [0], [{ x: 4, y: 3 }]), INTERVAL * 5);
+    expect(a.cats[0]).toEqual(b.cats[0]);
+  });
+});
+
+describe("waves, cheese and the end of a level", () => {
+  const rows = ["#######", "#Mo...#", "#oooo.#", "#.....#", "#######"];
+
+  it("brings the next wave after a delay once a wave is cheese", () => {
+    const s0 = game(["######", "#Mo.C#", "#oooo#", "#....#", "######"], [1, 2], [{ x: 4, y: 1 }]);
+    const s1 = move(s0, "right");
+    expect(s1.spawnTimer).toBe(WAVE_DELAY_MS);
+    const s2 = tick(s1, WAVE_DELAY_MS);
+    expect(s2.wave).toBe(1);
+    expect(s2.cats).toHaveLength(2);
+    expect(s2.events.some((e) => e.type === "wave")).toBe(true);
+  });
+
+  it("clears the level when the last wave's cheese is eaten", () => {
+    const s0 = game(["######", "#Mo.C#", "#oooo#", "######"], [1], [{ x: 4, y: 1 }]);
+    const s1 = move(s0, "right");
+    expect(s1.phase).toBe("playing");
+    // The cheese at (4,1) is behind the pushed block; clear the way for the test.
+    s1.tiles[1 * s1.width + 3] = "floor";
+    const s2 = move(move(s1, "right"), "right");
+    expect(s2.phase).toBe("level-clear");
+    expect(s2.score).toBe(CHEESE_POINTS + LEVEL_BONUS);
+  });
+
+  it("puts the mouse back after a catch, then ends the game on the last life", () => {
+    let s = game(rows, [1], [{ x: 2, y: 3 }]);
+    s.lives = 1;
+    s.mouse = { x: 1, y: 3 };
+    s = tick(s, INTERVAL);
+    expect(s.phase).toBe("caught");
+    s = tick(s, CAUGHT_MS);
+    expect(s.phase).toBe("game-over");
+  });
+
+  it("respawns away from cats when lives remain", () => {
+    let s = game(rows, [1], [{ x: 2, y: 3 }]);
+    s.mouse = { x: 1, y: 3 };
+    s = tick(s, INTERVAL);
+    s = tick(s, CAUGHT_MS);
+    expect(s.phase).toBe("playing");
+    const cat = s.cats[0];
+    expect(Math.max(Math.abs(cat.x - s.mouse.x), Math.abs(cat.y - s.mouse.y))).toBeGreaterThan(2);
+  });
+});
+
+describe("levels", () => {
+  it.each(LEVELS.map((l, i) => [l.name, i] as const))("%s loads with its first wave far from the mouse", (_, i) => {
+    const s = createGame(LEVELS[i], i, { catInterval: INTERVAL, seed: 42 });
+    expect(s.cats).toHaveLength(LEVELS[i].waves[0]);
+    for (const c of s.cats) expect(Math.max(Math.abs(c.x - s.mouse.x), Math.abs(c.y - s.mouse.y))).toBeGreaterThanOrEqual(6);
+  });
+});
+
+describe("transpose", () => {
+  it("mirrors the board across its diagonal and back", () => {
+    const s = game(["#####", "#M.o#", "#####"], [0], [{ x: 2, y: 1 }]);
+    const t = transpose(s);
+    expect([t.width, t.height]).toEqual([3, 5]);
+    expect(t.mouse).toEqual({ x: 1, y: 1 });
+    expect(tileAt(t, 1, 3)).toBe("block");
+    expect(t.cats[0]).toMatchObject({ x: 1, y: 2 });
+    const back = transpose(t);
+    expect(back.tiles).toEqual(s.tiles);
+  });
+});
