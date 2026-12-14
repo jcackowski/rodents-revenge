@@ -70,7 +70,6 @@ export const ART: Record<string, string[]> = {
   ],
   cat: [
     "................",
-    "................",
     "..kkk...........",
     ".kucck...k...k..",
     ".kck.k..kuk.kuk.",
@@ -81,6 +80,7 @@ export const ART: Record<string, string[]> = {
     ".kckkkkkkcwaawk.",
     "..kuuuuuuucwtwk.",
     "..kcccccccccwwk.",
+    "..kccccccccccck.",
     "..kiiiiiiiiiiik.",
     ".kck.kck.kck.kck",
     ".kwk.kwk.kwk.kwk",
@@ -89,7 +89,6 @@ export const ART: Record<string, string[]> = {
   /** The cat mid-stride, shown halfway through each step. */
   catStep: [
     "................",
-    "................",
     "..kkk...........",
     ".kucck...k...k..",
     ".kck.k..kuk.kuk.",
@@ -100,6 +99,7 @@ export const ART: Record<string, string[]> = {
     ".kckkkkkkcwaawk.",
     "..kuuuuuuucwtwk.",
     "..kcccccccccwwk.",
+    "..kccccccccccck.",
     "..kiiiiiiiiiiik.",
     "...kckck.kckck..",
     "...kwkwk.kwkwk..",
@@ -296,7 +296,8 @@ export function drawCat(
     ctx.globalAlpha = 1;
     return;
   }
-  // Standing still, a one-art-pixel hop every so often, out of step between cats.
+  // Standing still, a one-art-pixel hop every so often, out of step between cats. The art leaves its
+  // top row empty, so the hop stays inside the cell.
   const hop = still || stepping ? 0 : Math.sin(now / 160 + id * 2) > 0.6 ? u : 0;
   const name = stepping ? "catStep" : "cat";
   drawScaled(ctx, sprite(name, COATS[coat], `${name}:${coat}`), x, y - hop, cell, scale, scale, facing === "left");
