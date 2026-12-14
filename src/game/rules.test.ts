@@ -89,7 +89,7 @@ describe("cats", () => {
     const s = move(s0, "right");
     expect(s.cats).toHaveLength(0);
     expect(tileAt(s, 4, 1)).toBe("cheese");
-    expect(s.events.map((e) => e.type)).toEqual(["push", "cat-asleep", "cheese"]);
+    expect(s.events.map((e) => e.type)).toEqual(["push", "cat-asleep", "cheese", "level-clear"]);
   });
 
   it("wait asleep while another cat of the wave is free, and wake when a cell opens", () => {
@@ -125,15 +125,13 @@ describe("waves, cheese and the end of a level", () => {
     expect(s2.events.some((e) => e.type === "wave")).toBe(true);
   });
 
-  it("clears the level when the last wave's cheese is eaten", () => {
-    const s0 = game(["######", "#Mo.C#", "#oooo#", "######"], [1], [{ x: 4, y: 1 }]);
+  it("scores cheese eaten between waves", () => {
+    const s0 = game(["######", "#Mo.C#", "#oooo#", "#....#", "######"], [1, 1], [{ x: 4, y: 1 }]);
     const s1 = move(s0, "right");
-    expect(s1.phase).toBe("playing");
-    // The cheese at (4,1) is behind the pushed block; clear the way for the test.
     s1.tiles[1 * s1.width + 3] = "floor";
     const s2 = move(move(s1, "right"), "right");
-    expect(s2.phase).toBe("level-clear");
-    expect(s2.score).toBe(CHEESE_POINTS + LEVEL_BONUS);
+    expect(s2.events.some((e) => e.type === "eat")).toBe(true);
+    expect(s2.score).toBe(CHEESE_POINTS);
   });
 
   it("puts the mouse back after a catch, then ends the game on the last life", () => {
@@ -207,5 +205,41 @@ describe("level layouts", () => {
   it.each(LEVELS.map((l, i) => [l.name, i] as const))("%s has crates that can be pushed", (_, i) => {
     const s = createGame(LEVELS[i], i, { catInterval: INTERVAL, seed: 42 });
     expect(movableShare(s)).toBeGreaterThanOrEqual(0.6);
+  });
+});
+
+describe("cats next to other cats", () => {
+  // Cat 1 at (2,1) is boxed in by blocks except for (3,1), where cat 2 sits. Cat 2 has open floor to its right.
+  const rows = ["#########", "#oCC....#", "#ooo....#", "#M......#", "#########"];
+
+  it("aren't asleep when their only way out is past a cat that can still move", () => {
+    // Pushing the crate to (3,1) closes cat 1's last open cell; cat 2 beside it can still leave.
+    const pushRows = ["##########", "#Mo.CC...#", "#oooooo..#", "##########"];
+    const s = move(game(pushRows, [2]), "right");
+    expect(s.events[0].type).toBe("push");
+    expect(s.cats.find((c) => c.id === 1)?.asleep).toBe(false);
+    expect(s.events.some((e) => e.type === "cat-asleep")).toBe(false);
+  });
+
+  it("don't nap for a moment during a cat move", () => {
+    const s = tick(game(rows, [2]), INTERVAL);
+    expect(s.events.some((e) => e.type === "cat-asleep")).toBe(false);
+  });
+
+  it("fall asleep together when a group of cats is boxed in", () => {
+    const boxed = ["#######", "#oCCo.#", "#oooo.#", "#M....#", "#######"];
+    const s = tick(game(boxed, [2]), INTERVAL);
+    expect(s.cats).toHaveLength(0);
+    expect(s.events.map((e) => e.type)).toContain("cheese");
+  });
+});
+
+describe("the end of a level", () => {
+  it("comes when the last wave is trapped, even if its cheese can't be reached", () => {
+    const s0 = game(["######", "#Mo.C#", "#oooo#", "######"], [1], [{ x: 4, y: 1 }]);
+    const s = move(s0, "right");
+    expect(tileAt(s, 4, 1)).toBe("cheese");
+    expect(s.phase).toBe("level-clear");
+    expect(s.score).toBe(LEVEL_BONUS);
   });
 });

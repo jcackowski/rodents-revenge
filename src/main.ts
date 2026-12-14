@@ -272,7 +272,7 @@ function apply(next: State, now: number): void {
               actions: [{ label: `Play level ${levelIndex + 2}`, primary: true, onClick: () => startLevel(levelIndex + 1, score) }],
             },
       );
-    }, 900);
+    }, 1800);
   } else if (state.phase === "game-over") {
     screen = "game-over";
     input.releaseAll();

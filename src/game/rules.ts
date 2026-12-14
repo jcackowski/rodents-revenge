@@ -191,7 +191,6 @@ export function move(prev: State, dir: Dir): State {
     setTile(s, to.x, to.y, "floor");
     s.score += CHEESE_POINTS;
     s.events.push({ type: "eat", at: to, points: CHEESE_POINTS });
-    checkLevelClear(s);
   }
   return s;
 }
@@ -234,17 +233,7 @@ export function tick(prev: State, dt: number): State {
 function moveCats(s: State): void {
   for (const cat of s.cats) {
     const free = freeAround(s, cat);
-    if (free.length === 0) {
-      if (!cat.asleep) {
-        cat.asleep = true;
-        s.events.push({ type: "cat-asleep", id: cat.id, at: { x: cat.x, y: cat.y } });
-      }
-      continue;
-    }
-    if (cat.asleep) {
-      cat.asleep = false;
-      s.events.push({ type: "cat-woke", id: cat.id, at: { x: cat.x, y: cat.y } });
-    }
+    if (free.length === 0) continue;
     const from = { x: cat.x, y: cat.y };
     const onMouse = free.find((p) => p.x === s.mouse.x && p.y === s.mouse.y);
     let to: Point;
@@ -265,10 +254,38 @@ function moveCats(s: State): void {
   updateSleep(s);
 }
 
-/** Marks cats asleep or awake by whether they have anywhere to go, and turns a fully asleep wave into cheese. */
+/**
+ * Cats that are trapped: groups of touching cats (diagonals count) with no open floor next to any of them.
+ * A cat whose only way out is past another cat isn't trapped while that cat can still move.
+ */
+function trappedCats(s: State): Set<number> {
+  const trapped = new Set<number>();
+  const grouped = new Set<number>();
+  for (const first of s.cats) {
+    if (grouped.has(first.id)) continue;
+    const group: Cat[] = [];
+    const queue = [first];
+    grouped.add(first.id);
+    while (queue.length > 0) {
+      const cat = queue.pop()!;
+      group.push(cat);
+      for (const other of s.cats) {
+        if (!grouped.has(other.id) && chebyshev(cat, other) === 1) {
+          grouped.add(other.id);
+          queue.push(other);
+        }
+      }
+    }
+    if (group.every((c) => freeAround(s, c).length === 0)) group.forEach((c) => trapped.add(c.id));
+  }
+  return trapped;
+}
+
+/** Marks cats asleep or awake by whether they're trapped, and turns a fully asleep wave into cheese. */
 function updateSleep(s: State): void {
+  const trapped = trappedCats(s);
   for (const cat of s.cats) {
-    const stuck = freeAround(s, cat).length === 0;
+    const stuck = trapped.has(cat.id);
     if (stuck && !cat.asleep) {
       cat.asleep = true;
       s.events.push({ type: "cat-asleep", id: cat.id, at: { x: cat.x, y: cat.y } });
@@ -283,7 +300,7 @@ function updateSleep(s: State): void {
     s.cats = [];
     s.events.push({ type: "cheese", at });
     if (s.wave < s.waves.length - 1) s.spawnTimer = WAVE_DELAY_MS;
-    else checkLevelClear(s);
+    else levelClear(s);
   }
 }
 
@@ -339,9 +356,8 @@ function spawnWave(s: State, count: number): void {
   s.events.push({ type: "wave", at });
 }
 
-function checkLevelClear(s: State): void {
-  if (s.cats.length > 0 || s.spawnTimer !== null || s.wave < s.waves.length - 1) return;
-  if (s.tiles.includes("cheese")) return;
+/** The last wave is trapped. Cheese left on the board is a bonus, not needed to finish. */
+function levelClear(s: State): void {
   s.phase = "level-clear";
   s.score += LEVEL_BONUS;
   s.events.push({ type: "level-clear", bonus: LEVEL_BONUS });
