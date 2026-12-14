@@ -1,5 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { CAUGHT_MS, CHEESE_POINTS, LEVEL_BONUS, WAVE_DELAY_MS, createGame, move, tick, tileAt, transpose } from "./rules.ts";
+import {
+  CAUGHT_MS,
+  CHEESE_POINTS,
+  HEAT_START_MS,
+  LEVEL_BONUS,
+  OVERHEATED_MS,
+  OVERHEAT_MS,
+  WAVE_DELAY_MS,
+  createGame,
+  heat,
+  move,
+  tick,
+  tileAt,
+  transpose,
+} from "./rules.ts";
+import type { Dir } from "./types.ts";
 import { LEVELS } from "./levels.ts";
 import type { Cat, Level, State } from "./types.ts";
 
@@ -265,5 +280,77 @@ describe("diagonal moves", () => {
   it("can pass a single block at a corner", () => {
     const s = tick(game(["######", "#Co..#", "#....#", "#...M#", "######"], [1]), INTERVAL);
     expect(s.cats[0]).toMatchObject({ x: 2, y: 2 });
+  });
+});
+
+describe("overheating", () => {
+  /**
+   * Holds a direction for `ms`, moving as a held button does (every 120 ms), ticking 20 ms at a time. Stops
+   * early if the mouse bursts.
+   */
+  function hold(start: State, dir: Dir, ms: number): { s: State; events: State["events"] } {
+    let s = start;
+    const events: State["events"] = [];
+    for (let t = 0; t < ms; t += 20) {
+      if (t % 120 === 0) {
+        s = move(s, dir);
+        events.push(...s.events);
+      }
+      s = tick(s, 20);
+      events.push(...s.events);
+      if (s.phase === "overheated") break;
+    }
+    return { s, events };
+  }
+
+  const walled = () => game(["#####", "#M..#", "#####"]);
+
+  it("turns red after pushing a wall for a while, then bursts without costing a life", () => {
+    const start = walled();
+    expect(heat(hold(start, "up", HEAT_START_MS - 100).s)).toBe(0);
+    const warm = hold(start, "up", HEAT_START_MS + 1000).s;
+    expect(heat(warm)).toBeGreaterThan(0);
+    expect(heat(warm)).toBeLessThan(1);
+    const { s, events } = hold(start, "up", OVERHEAT_MS + 100);
+    expect(events.filter((e) => e.type === "overheat")).toHaveLength(1);
+    expect(s.phase).toBe("overheated");
+    expect(s.lives).toBe(start.lives);
+    expect(s.mouse).toEqual(start.mouse);
+  });
+
+  it("counts pushing a line of blocks that's jammed against a wall", () => {
+    const { events } = hold(game(["######", "#Moo#.", "######"]), "right", OVERHEAT_MS + 100);
+    expect(events.some((e) => e.type === "overheat")).toBe(true);
+  });
+
+  it("doesn't count pushing against a cat", () => {
+    const s = game(["######", "#MC..#", "######"]);
+    const { events } = hold({ ...s, catInterval: 1e9 }, "right", OVERHEAT_MS + 100);
+    expect(events.some((e) => e.type === "overheat")).toBe(false);
+  });
+
+  it("cools off when the push is let go or the mouse moves", () => {
+    const warm = hold(walled(), "up", HEAT_START_MS + 1000).s;
+    expect(heat(tick(warm, 300))).toBe(0);
+    expect(heat(move(warm, "right"))).toBe(0);
+  });
+
+  it("freezes the cats while it bursts, then carries on from the same cell", () => {
+    // The cat paces a pocket of its own, walled off from the mouse.
+    const start = game(["#######", "#M.#C.#", "#######"]);
+    const burst = hold(start, "up", OVERHEAT_MS + 20).s;
+    expect(burst.phase).toBe("overheated");
+    let s = burst;
+    const during: State["events"] = [];
+    for (let t = 0; t < OVERHEATED_MS - 20; t += 20) {
+      s = move(tick(s, 20), "right");
+      during.push(...s.events);
+    }
+    expect(during.filter((e) => e.type === "cat-move" || e.type === "step")).toEqual([]);
+    s = tick(s, 40);
+    expect(s.phase).toBe("playing");
+    expect(s.mouse).toEqual(start.mouse);
+    expect(s.lives).toBe(start.lives);
+    expect(heat(s)).toBe(0);
   });
 });

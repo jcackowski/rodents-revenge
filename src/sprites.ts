@@ -303,19 +303,73 @@ export function drawCat(
 
 let lastFacing: "left" | "right" = "right";
 
-/** `stride` runs 0 to 1 to 0 over a step: the mouse hops and stretches. */
-export function drawMouse(ctx: CanvasRenderingContext2D, x: number, y: number, cell: number, facing: Dir, stride: number): void {
-  if (facing === "left" || facing === "right") lastFacing = facing;
-  const lift = stride * cell * 0.14;
-  drawScaled(ctx, sprite("mouse"), x, y - lift, cell, 1 + stride * 0.06, 1 - stride * 0.04, lastFacing === "left");
+/** Heat is drawn in this many steps, so each step's sprite is made once. */
+const HEAT_STEPS = 12;
+
+const mix = (a: string, b: string, t: number) => {
+  const ch = (h: string, i: number) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16);
+  return `#${[0, 1, 2].map((i) => Math.round(ch(a, i) + (ch(b, i) - ch(a, i)) * t).toString(16).padStart(2, "0")).join("")}`;
+};
+
+/** The mouse sprite flushed by `heat` (0 to 1): fur and shade turn red, and near the end the pink deepens. */
+function mouseSprite(heat: number): Sprite {
+  const step = Math.round(Math.min(1, Math.max(0, heat)) * HEAT_STEPS);
+  if (step === 0) return sprite("mouse");
+  const t = step / HEAT_STEPS;
+  const colours = { g: mix(PALETTE.g, "#ff6a55", t), G: mix(PALETTE.G, "#c8323a", t), p: mix(PALETTE.p, "#ff4f6d", t * t) };
+  return sprite("mouse", colours, `mouse:heat${step}`);
 }
 
-/** The mouse turned by `angle` radians about its middle at (`cx`, `cy`), for the caught explosion. */
-export function drawMouseSpinning(ctx: CanvasRenderingContext2D, cx: number, cy: number, cell: number, angle: number): void {
+/** Steam puffs over a straining mouse, in art pixels from its cell's top-left: more as it heats up. */
+const STEAM: [number, number][][] = [[[6, -1]], [[5, -1], [10, -3]], [[4, -1], [9, -3], [12, 0]]];
+
+/** Steam rising off the mouse and a sweat drop beside its head, once it has started to turn red. */
+function drawStrain(ctx: CanvasRenderingContext2D, x: number, y: number, cell: number, heat: number, now: number, still: boolean): void {
+  if (heat < 0.3) return;
+  const u = cell / SPRITE_PX;
+  const flip = lastFacing === "left";
+  const px = (ax: number, ay: number, w: number, h: number, colour: string) => {
+    ctx.fillStyle = colour;
+    ctx.fillRect(x + (flip ? SPRITE_PX - ax - w : ax) * u, y + ay * u, w * u, h * u);
+  };
+  const puffs = STEAM[heat < 0.6 ? 0 : heat < 0.9 ? 1 : 2];
+  puffs.forEach(([ax, ay], i) => {
+    // Each puff drifts up a pixel at a time, then starts again, out of step with the others.
+    const rise = still ? 0 : Math.floor(now / 180 + i * 1.3) % 3;
+    px(ax, ay - rise, 3, 3, PALETTE.k);
+    px(ax, ay - rise, 2, 2, PALETTE.w);
+  });
+  px(2, 4, 2, 3, PALETTE.k);
+  px(2, 4, 1, 2, PALETTE.j);
+}
+
+/**
+ * `stride` runs 0 to 1 to 0 over a step: the mouse hops and stretches. `heat` (0 to 1) is how red it has gone
+ * from pushing against something that won't move.
+ */
+export function drawMouse(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  cell: number,
+  facing: Dir,
+  stride: number,
+  heat = 0,
+  now = 0,
+  reducedMotion = true,
+): void {
+  if (facing === "left" || facing === "right") lastFacing = facing;
+  const lift = stride * cell * 0.14;
+  drawScaled(ctx, mouseSprite(heat), x, y - lift, cell, 1 + stride * 0.06, 1 - stride * 0.04, lastFacing === "left");
+  drawStrain(ctx, x, y - lift, cell, heat, now, reducedMotion);
+}
+
+/** The mouse turned by `angle` radians about its middle at (`cx`, `cy`), for the explosions. */
+export function drawMouseSpinning(ctx: CanvasRenderingContext2D, cx: number, cy: number, cell: number, angle: number, heat = 0): void {
   ctx.save();
   ctx.translate(cx, cy);
   ctx.rotate(angle);
   if (lastFacing === "left") ctx.scale(-1, 1);
-  ctx.drawImage(sprite("mouse"), -cell / 2, -cell / 2, cell, cell);
+  ctx.drawImage(mouseSprite(heat), -cell / 2, -cell / 2, cell, cell);
   ctx.restore();
 }

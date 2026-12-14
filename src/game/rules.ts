@@ -8,6 +8,17 @@ export const CAUGHT_MS = 1500;
 export const WAVE_DELAY_MS = 3000;
 /** Cats arrive at least this many cells (in any direction) from the mouse, where the board allows. */
 export const SPAWN_DISTANCE = 6;
+/** After this long pushing against something that won't move, the mouse starts to turn red. */
+export const HEAT_START_MS = 2000;
+/** After this long, it bursts. */
+export const OVERHEAT_MS = 5000;
+/** How long play stops while it bursts. */
+export const OVERHEATED_MS = 1500;
+/**
+ * Bumps closer together than this count as one unbroken push. Holding a direction bumps every 200 ms, then
+ * every 120 ms.
+ */
+export const STRAIN_GAP_MS = 250;
 
 const DIRS: Record<Dir, Point> = {
   up: { x: 0, y: -1 },
@@ -72,6 +83,8 @@ export function createGame(level: Level, levelIndex: number, options: GameOption
     wave: 0,
     waves: [...level.waves],
     phase: "playing",
+    strain: 0,
+    sinceBump: Infinity,
     timer: 0,
     spawnTimer: null,
     catClock: 0,
@@ -166,8 +179,12 @@ export function move(prev: State, dir: Dir): State {
   const to = { x: from.x + d.x, y: from.y + d.y };
   const target = tileAt(s, to.x, to.y);
 
-  if (catAt(s, to.x, to.y) || target === "wall") {
+  if (catAt(s, to.x, to.y)) {
     s.events.push({ type: "bump", at: to });
+    return s;
+  }
+  if (target === "wall") {
+    strain(s, to);
     return s;
   }
 
@@ -178,19 +195,25 @@ export function move(prev: State, dir: Dir): State {
       end = { x: end.x + d.x, y: end.y + d.y };
       length++;
     }
-    if (tileAt(s, end.x, end.y) !== "floor" || catAt(s, end.x, end.y)) {
+    if (catAt(s, end.x, end.y)) {
       s.events.push({ type: "bump", at: to });
+      return s;
+    }
+    if (tileAt(s, end.x, end.y) !== "floor") {
+      strain(s, to);
       return s;
     }
     setTile(s, end.x, end.y, "block");
     setTile(s, to.x, to.y, "floor");
     s.mouse = to;
+    relax(s);
     s.events.push({ type: "push", from: to, to: end, length });
     updateSleep(s);
     return s;
   }
 
   s.mouse = to;
+  relax(s);
   s.events.push({ type: "step", from, to });
   if (target === "cheese") {
     setTile(s, to.x, to.y, "floor");
@@ -200,10 +223,36 @@ export function move(prev: State, dir: Dir): State {
   return s;
 }
 
-/** Advances time: cat moves, the caught pause, and waves arriving. */
+/** A bump against something that won't move, which keeps the mouse straining. */
+function strain(s: State, at: Point): void {
+  s.sinceBump = 0;
+  s.events.push({ type: "bump", at });
+}
+
+function relax(s: State): void {
+  s.strain = 0;
+  s.sinceBump = Infinity;
+}
+
+/** How red the mouse is from straining: 0 until `HEAT_START_MS`, rising to 1 as it's about to burst. */
+export function heat(s: State): number {
+  return Math.min(1, Math.max(0, (s.strain - HEAT_START_MS) / (OVERHEAT_MS - HEAT_START_MS)));
+}
+
+/** Advances time: cat moves, the caught and overheated pauses, the mouse's strain, and waves arriving. */
 export function tick(prev: State, dt: number): State {
   if (prev.phase === "level-clear" || prev.phase === "game-over") return prev;
   const s = clone(prev);
+
+  if (s.phase === "overheated") {
+    s.timer -= dt;
+    if (s.timer <= 0) {
+      s.phase = "playing";
+      s.catClock = 0;
+      s.events.push({ type: "respawn", at: { ...s.mouse } });
+    }
+    return s;
+  }
 
   if (s.phase === "caught") {
     s.timer -= dt;
@@ -215,6 +264,17 @@ export function tick(prev: State, dt: number): State {
         respawn(s);
       }
     }
+    return s;
+  }
+
+  s.sinceBump += dt;
+  if (s.sinceBump <= STRAIN_GAP_MS) s.strain += dt;
+  else s.strain = 0;
+  if (s.strain >= OVERHEAT_MS) {
+    relax(s);
+    s.phase = "overheated";
+    s.timer = OVERHEATED_MS;
+    s.events.push({ type: "overheat", at: { ...s.mouse } });
     return s;
   }
 
@@ -333,6 +393,7 @@ function respawn(s: State): void {
     }
   }
   s.mouse = best ?? { ...s.start };
+  relax(s);
   s.phase = "playing";
   s.catClock = 0;
   s.events.push({ type: "respawn", at: { ...s.mouse } });

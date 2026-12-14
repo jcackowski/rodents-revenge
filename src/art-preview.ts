@@ -43,3 +43,10 @@ figure("crate, cheese, cat, cat asleep, mouse", 5, 1, (ctx) => {
   drawCat(ctx, CELL * 3, 0, CELL, true, 0, 1, 1, true);
   drawMouse(ctx, CELL * 4, 0, CELL, "right", 0);
 });
+// Two rows tall: the steam rises into the cell above.
+figure("mouse overheating: 0%, 33%, 66%, 100% heat, facing right then left", 8, 2, (ctx) => {
+  [0, 0.33, 0.66, 1].forEach((heat, i) => {
+    drawMouse(ctx, CELL * i, CELL, CELL, "right", 0, heat);
+    drawMouse(ctx, CELL * (i + 4), CELL, CELL, "left", 0, heat);
+  });
+}, 2);

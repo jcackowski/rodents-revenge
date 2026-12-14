@@ -6,8 +6,43 @@ export const EXPLOSION_MS = 1300;
 const SHAKE_MS = 320;
 const PUFF_MS = 650;
 
-const SMOKE = ["#fff6e0", "#f4f1fa", "#e7d9f0"];
-const BITS = ["#d9d3e6", "#a99fc0", "#ff9fb2", "#ffd45c", "#fff6e0"];
+interface Style {
+  smoke: string[];
+  /** The puff in the middle. */
+  core: string;
+  bits: string[];
+  word: string;
+  wordColour: string;
+  /** Height of the word, in cells. */
+  wordSize: number;
+  /** How red the mouse is as it flies off. */
+  heat: number;
+}
+
+const STYLES = {
+  /** Caught by a cat. */
+  poof: {
+    smoke: ["#fff6e0", "#f4f1fa", "#e7d9f0"],
+    core: "#fff6e0",
+    bits: ["#d9d3e6", "#a99fc0", "#ff9fb2", "#ffd45c", "#fff6e0"],
+    word: "POOF!",
+    wordColour: "#ffd45c",
+    wordSize: 0.9,
+    heat: 0,
+  },
+  /** Overheated from pushing: warmer, so it doesn't read as being caught. */
+  kaboom: {
+    smoke: ["#ffd45c", "#ff9a4a", "#ff6a55"],
+    core: "#ffe9a8",
+    bits: ["#ff6a55", "#c8323a", "#ffd45c", "#ffe9a8", "#fff6e0"],
+    word: "KABOOM!",
+    wordColour: "#ff9a4a",
+    wordSize: 0.75,
+    heat: 1,
+  },
+} satisfies Record<string, Style>;
+
+export type ExplosionKind = keyof typeof STYLES;
 
 interface Bit {
   /** Velocity in cells a second, and size in art pixels. */
@@ -26,19 +61,25 @@ interface Puff {
 }
 
 /**
- * A cartoon "poof" where the mouse was caught: the board shakes, a cloud of pixel smoke bursts out, fur and
- * stars scatter, the mouse spins up and off the board, and a tilted "POOF!" pops up.
+ * A cartoon burst where the mouse was: the board shakes, a cloud of pixel smoke bursts out, fur and stars
+ * scatter, the mouse spins up and off the board, and a tilted word pops up. "POOF!" when a cat catches the
+ * mouse; an orange "KABOOM!" when it overheats.
  */
 export class Explosion {
   private bits: Bit[];
   private puffs: Puff[];
   private mouseVx: number;
   private spin: number;
+  private style: Style;
 
   constructor(
     private at: Point,
     private start: number,
+    kind: ExplosionKind = "poof",
   ) {
+    const style = (this.style = STYLES[kind]);
+    const SMOKE = style.smoke;
+    const BITS = style.bits;
     const rnd = (a: number, b: number) => a + Math.random() * (b - a);
     this.bits = Array.from({ length: 26 }, () => {
       const angle = rnd(0, Math.PI * 2);
@@ -82,7 +123,7 @@ export class Explosion {
       const mx = cx + this.mouseVx * t * cell;
       const my = cy + (-7 * t + 0.5 * 18 * t * t) * cell;
       ctx.globalAlpha = Math.max(0, 1 - Math.max(0, t - 0.8) / 0.4);
-      drawMouseSpinning(ctx, mx, my, cell, this.spin * t);
+      drawMouseSpinning(ctx, mx, my, cell, this.spin * t, this.style.heat);
 
       // Fur and stars, falling under gravity.
       for (const b of this.bits) {
@@ -116,10 +157,10 @@ export class Explosion {
         pixelCircle(ctx, x, y, r, u, p.colour);
       }
       pixelCircle(ctx, cx, cy, (0.55 * cell + u) * Math.max(0, grow), u, "#2b1b3a");
-      pixelCircle(ctx, cx, cy, 0.55 * cell * Math.max(0, grow), u, "#fff6e0");
+      pixelCircle(ctx, cx, cy, 0.55 * cell * Math.max(0, grow), u, this.style.core);
     }
 
-    // "POOF!" pops in tilted, holds, then fades.
+    // The word pops in tilted, holds, then fades.
     const wt = now - this.start;
     const pop = wt < 160 ? wt / 160 : 1;
     const alpha = wt > 950 ? Math.max(0, 1 - (wt - 950) / 300) : 1;
@@ -131,15 +172,15 @@ export class Explosion {
       // Grows past full size while popping in, then settles.
       const scale = reducedMotion ? 1 : pop < 1 ? 0.6 + 0.6 * pop : 1;
       ctx.scale(scale, scale);
-      ctx.font = `900 ${Math.round(cell * 0.9)}px ui-rounded, system-ui, sans-serif`;
+      ctx.font = `900 ${Math.round(cell * this.style.wordSize)}px ui-rounded, system-ui, sans-serif`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.lineJoin = "round";
       ctx.lineWidth = Math.max(3, u * 3);
       ctx.strokeStyle = "#2b1b3a";
-      ctx.fillStyle = "#ffd45c";
-      ctx.strokeText("POOF!", 0, 0);
-      ctx.fillText("POOF!", 0, 0);
+      ctx.fillStyle = this.style.wordColour;
+      ctx.strokeText(this.style.word, 0, 0);
+      ctx.fillText(this.style.word, 0, 0);
       ctx.restore();
     }
     ctx.globalAlpha = 1;

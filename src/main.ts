@@ -1,5 +1,5 @@
 import { LEVELS } from "./game/levels.ts";
-import { LEVEL_BONUS, START_LIVES, createGame, move, tick, transpose } from "./game/rules.ts";
+import { LEVEL_BONUS, START_LIVES, createGame, heat, move, tick, transpose } from "./game/rules.ts";
 import type { Dir, GameEvent, State } from "./game/types.ts";
 import { Input } from "./input.ts";
 import { Renderer } from "./render.ts";
@@ -81,8 +81,8 @@ window.addEventListener("resize", layout);
 
 // ---- HUD ----
 
-const HEART = `<svg viewBox="0 0 8 7" shape-rendering="crispEdges" aria-hidden="true"><path fill="#2b1b3a" d="M1 0h2v1h2V0h2v1h1v3H7v1H6v1H5v1H3V6H2V5H1V4H0V1h1z"/><path fill="#ff7a93" d="M1 1h2v1h2V1h2v3H6v1H5v1H3V5H2V4H1z"/><path fill="#ffc2cf" d="M2 1h1v1H2z"/></svg>`;
-const HEART_EMPTY = `<svg viewBox="0 0 8 7" shape-rendering="crispEdges" aria-hidden="true" opacity="0.35"><path fill="#57406f" d="M1 0h2v1h2V0h2v1h1v3H7v1H6v1H5v1H3V6H2V5H1V4H0V1h1z"/></svg>`;
+const HEART = `<svg viewBox="0 0 16 13" shape-rendering="crispEdges" aria-hidden="true"><path fill="#8f0a32" d="M2 0h4v1H2zM10 0h4v1H10zM1 1h1v1H1zM6 1h1v1H6zM0 2h1v1H0zM7 2h2v1H7zM0 3h1v1H0zM0 4h1v1H0zM0 5h1v1H0zM1 6h1v1H1zM2 7h1v1H2zM3 8h1v1H3zM4 9h1v1H4zM5 10h1v1H5zM6 11h1v1H6zM7 12h1v1H7z"/><path fill="#5c0628" d="M9 1h1v1H9zM14 1h1v1H14zM15 2h1v1H15zM15 3h1v1H15zM15 4h1v1H15zM15 5h1v1H15zM14 6h1v1H14zM13 7h1v1H13zM12 8h1v1H12zM11 9h1v1H11zM10 10h1v1H10zM9 11h1v1H9zM8 12h1v1H8z"/><path fill="#c80530" d="M13 1h1v1H13zM13 2h2v1H13zM13 3h2v1H13zM13 4h2v1H13zM12 5h3v1H12zM12 6h2v1H12zM11 7h2v1H11zM10 8h2v1H10zM9 9h2v1H9zM8 10h2v1H8zM7 11h2v1H7z"/><path fill="#ef0a33" d="M4 1h2v1H4zM10 1h3v1H10zM3 2h4v1H3zM9 2h4v1H9zM2 3h11v1H2zM2 4h11v1H2zM1 5h11v1H1zM2 6h10v1H2zM3 7h8v1H3zM4 8h6v1H4zM5 9h4v1H5zM6 10h2v1H6z"/><path fill="#ff5276" d="M3 1h1v1H3zM2 2h1v1H2zM1 3h1v1H1zM1 4h1v1H1z"/><path fill="#ff9ab0" d="M2 1h1v1H2zM1 2h1v1H1z"/></svg>`;
+const HEART_EMPTY = `<svg viewBox="0 0 16 13" shape-rendering="crispEdges" aria-hidden="true" opacity="0.35"><path fill="#57406f" d="M2 0h4v1H2zM10 0h4v1H10zM1 1h6v1H1zM9 1h6v1H9zM0 2h16v1H0zM0 3h16v1H0zM0 4h16v1H0zM0 5h16v1H0zM1 6h14v1H1zM2 7h12v1H2zM3 8h10v1H3zM4 9h8v1H4zM5 10h6v1H5zM6 11h4v1H6zM7 12h2v1H7z"/></svg>`;
 
 let hudKey = "";
 function updateHud(): void {
@@ -328,9 +328,12 @@ function playSound(e: GameEvent): void {
     case "push":
       sound.play("push");
       break;
-    case "bump":
+    case "bump": {
       sound.play("bump");
+      const h = heat(state);
+      if (h > 0) sound.play("strain", 1 + h * 1.2);
       break;
+    }
     case "cat-asleep":
       sound.play("asleep");
       break;
@@ -342,6 +345,9 @@ function playSound(e: GameEvent): void {
       break;
     case "caught":
       sound.play("caught");
+      break;
+    case "overheat":
+      sound.play("overheat");
       break;
     case "wave":
       sound.play("meow");

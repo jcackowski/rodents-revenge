@@ -17,9 +17,10 @@ export interface Cat extends Point {
 
 /**
  * playing: normal play. caught: the mouse was just caught; play resumes when `timer` runs out.
- * level-clear and game-over wait for the player.
+ * overheated: the mouse pushed against something immovable for too long and burst, a joke that costs
+ * nothing; play resumes where it was when `timer` runs out. level-clear and game-over wait for the player.
  */
-export type Phase = "playing" | "caught" | "level-clear" | "game-over";
+export type Phase = "playing" | "caught" | "overheated" | "level-clear" | "game-over";
 
 export type GameEvent =
   | { type: "step"; from: Point; to: Point }
@@ -31,6 +32,7 @@ export type GameEvent =
   | { type: "cheese"; at: Point[] }
   | { type: "eat"; at: Point; points: number }
   | { type: "caught"; at: Point }
+  | { type: "overheat"; at: Point }
   | { type: "respawn"; at: Point }
   | { type: "wave"; at: Point[] }
   | { type: "level-clear"; bonus: number }
@@ -70,7 +72,11 @@ export interface State {
   wave: number;
   waves: number[];
   phase: Phase;
-  /** Milliseconds left in the `caught` phase. */
+  /** Milliseconds of unbroken pushing against a wall, furniture or a jammed line of blocks. */
+  strain: number;
+  /** Milliseconds since the mouse last bumped into something that won't move. */
+  sinceBump: number;
+  /** Milliseconds left in the `caught` or `overheated` phase. */
   timer: number;
   /** Milliseconds until the next wave arrives, or null when none is due. */
   spawnTimer: number | null;

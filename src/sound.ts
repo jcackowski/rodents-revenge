@@ -12,6 +12,8 @@ export type SoundName =
   | "cheese"
   | "eat"
   | "caught"
+  | "strain"
+  | "overheat"
   | "clear"
   | "over"
   | "click";
@@ -109,6 +111,16 @@ const SOUNDS: Record<SoundName, Voice[]> = {
     tone("triangle", 180, 360, 0.78, 0.09, 0.28),
     tone("triangle", 360, 200, 0.87, 0.16, 0.22, { vibrato: { depth: 25, rate: 18 } }),
   ],
+  // A thin, wobbly whine, played with each bump while the mouse overheats, higher as it gets redder.
+  strain: [tone("sine", 700, 740, 0, 0.16, 0.07, { vibrato: { depth: 15, rate: 14 }, attack: 0.02 })],
+  // A bigger cartoon boom: a deep blast with a crackle, a falling whistle, then a little pop.
+  overheat: [
+    noise({ type: "lowpass", from: 2000, to: 80, q: 0.8 }, 0, 0.7, 0.7, { attack: 0.005 }),
+    tone("square", 90, 30, 0, 0.4, 0.3, { filter: { type: "lowpass", from: 500 } }),
+    noise({ type: "bandpass", from: 3000, to: 1200, q: 1.5 }, 0.05, 0.35, 0.15, { tremolo: 30 }),
+    tone("sine", 1800, 300, 0.2, 0.55, 0.18, { vibrato: { depth: 30, rate: 9 } }),
+    tone("triangle", 220, 440, 0.8, 0.08, 0.25),
+  ],
   // A short happy jingle ending on a chord.
   clear: [
     ...[C5, E5, G5, A5, G5].map((f, i) => tone("triangle", f, f, i * 0.11, 0.1, 0.26)),
@@ -143,10 +155,11 @@ export class Sound {
     if (this.ctx.state !== "running") void this.ctx.resume();
   }
 
-  play(name: SoundName): void {
+  /** `pitch` scales the effect's pitch: 2 is an octave up. */
+  play(name: SoundName, pitch = 1): void {
     if (!this.enabled || !this.ctx || !this.master || this.ctx.state !== "running") return;
     // Alternate footsteps slightly in pitch, so walking doesn't sound like one note.
-    const detune = name === "step" ? (this.steps++ % 2 === 0 ? 1 : 0.86) : 1;
+    const detune = name === "step" ? (this.steps++ % 2 === 0 ? 1 : 0.86) : pitch;
     const t0 = this.ctx.currentTime + 0.005;
     for (const v of SOUNDS[name]) this.voice(v, t0, detune);
   }

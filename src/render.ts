@@ -1,5 +1,5 @@
 import type { Dir, GameEvent, Point, State } from "./game/types.ts";
-import { tileAt } from "./game/rules.ts";
+import { heat, tileAt } from "./game/rules.ts";
 import { PROPS } from "./game/props.ts";
 import { THEMES, type Theme } from "./themes.ts";
 import { Explosion } from "./explosion.ts";
@@ -115,6 +115,9 @@ export class Renderer {
         case "caught":
           this.explosion = new Explosion(e.at, now);
           break;
+        case "overheat":
+          this.explosion = new Explosion(e.at, now, "kaboom");
+          break;
         case "respawn":
           this.mouseSlide = null;
           break;
@@ -188,9 +191,9 @@ export class Renderer {
       }
     }
     const moving = this.mouseSlide ? clamp01((now - this.mouseSlide.start) / Math.max(1, this.mouseSlide.dur)) : 1;
-    // While caught, the explosion draws the mouse flying off instead.
-    if (s.phase !== "caught") {
-      drawMouse(ctx, m.x * cell, m.y * cell, cell, facing, moving < 1 ? Math.sin(moving * Math.PI) : 0);
+    // While caught or overheated, the explosion draws the mouse flying off instead.
+    if (s.phase !== "caught" && s.phase !== "overheated") {
+      drawMouse(ctx, m.x * cell, m.y * cell, cell, facing, moving < 1 ? Math.sin(moving * Math.PI) : 0, heat(s), now, this.reducedMotion);
     }
     this.explosion?.draw(ctx, now, cell, this.reducedMotion);
 
