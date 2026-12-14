@@ -13,7 +13,11 @@ export const PALETTE: Record<string, string> = {
   G: "#a99fc0", // mouse shade
   p: "#ff9fb2", // pink: ears, nose, tail
   w: "#f4f1fa", // white: highlight, cat belly
-  c: "#9aa3c2", // cat fur
+  c: "#474158", // cat fur, black with a plum tint so the outline still shows
+  u: "#6c6584", // cat fur sheen
+  i: "#2f2a3c", // cat fur shade
+  a: "#ff8fb0", // collar
+  t: "#ffd45c", // collar bell
   C: "#6d7697", // cat stripes and shade
   r: "#ff9fb2", // cat ear and nose
   y: "#c9f27a", // cat eyes
@@ -66,21 +70,40 @@ export const ART: Record<string, string[]> = {
   ],
   cat: [
     "................",
-    "...kk......kk...",
-    "...krk....krk...",
-    "...krckkkkcrk...",
-    "..kccCcCCcCcck..",
-    "..kcccccccccck..",
-    "..kcyyccccyyck..",
-    "..kcyeccccyeck..",
-    "..kccccrrcccck..",
-    "...kcccCCccck...",
-    "..kcccccccccck..",
-    "..kccwwwwwwcck..",
-    "..kccwwwwwwcck..",
-    "..kCcwwwwwwcCk..",
-    "...kCCkCCkCCk...",
-    "....kk.kk.kk....",
+    "................",
+    "..kkk...........",
+    ".kucck...k...k..",
+    ".kck.k..kuk.kuk.",
+    "kuk.....kucccuck",
+    "kck.....kccwccck",
+    "kck.....kcywycck",
+    "kck.....kcwwwrk.",
+    ".kckkkkkkcwaawk.",
+    "..kuuuuuuucwtwk.",
+    "..kcccccccccwwk.",
+    "..kiiiiiiiiiiik.",
+    ".kck.kck.kck.kck",
+    ".kwk.kwk.kwk.kwk",
+    ".kkk.kkk.kkk.kkk",
+  ],
+  /** The cat mid-stride, shown halfway through each step. */
+  catStep: [
+    "................",
+    "................",
+    "..kkk...........",
+    ".kucck...k...k..",
+    ".kck.k..kuk.kuk.",
+    "kuk.....kucccuck",
+    "kck.....kccwccck",
+    "kck.....kcywycck",
+    "kck.....kcwwwrk.",
+    ".kckkkkkkcwaawk.",
+    "..kuuuuuuucwtwk.",
+    "..kcccccccccwwk.",
+    "..kiiiiiiiiiiik.",
+    "...kckck.kckck..",
+    "...kwkwk.kwkwk..",
+    "...kkkkk.kkkkk..",
   ],
   catAsleep: [
     "................",
@@ -175,7 +198,7 @@ function sprite(name: string, colours: Record<string, string> = {}, key = name):
       ctx.fillRect(x, y, 1, 1);
     });
   });
-  cache.set(name, c);
+  cache.set(key, c);
   return c;
 }
 
@@ -232,6 +255,15 @@ export function drawCheese(ctx: CanvasRenderingContext2D, x: number, y: number, 
   drawScaled(ctx, sprite("cheese"), x, y, cell, scale, scale);
 }
 
+/**
+ * The two cats' coats, alternating by cat: a black cat with a pink collar and bell, and a black-and-white
+ * tuxedo. Both share the same art; the white patches (`w`) and collar (`a`, `t`) are recoloured.
+ */
+const COATS: Record<string, string>[] = [
+  { w: PALETTE.c, C: PALETTE.u },
+  { a: PALETTE.w, t: PALETTE.w, C: PALETTE.u },
+];
+
 export function drawCat(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -242,11 +274,14 @@ export function drawCat(
   scale: number,
   id: number,
   still: boolean,
+  facing: "left" | "right" = "right",
+  stepping = false,
 ): void {
   const u = cell / SPRITE_PX;
+  const coat = id % COATS.length;
   if (asleep) {
     const breathe = still ? 1 : 1 + 0.04 * Math.sin(now / 500 + id);
-    drawScaled(ctx, sprite("catAsleep"), x, y, cell, scale, scale * breathe);
+    drawScaled(ctx, sprite("catAsleep", COATS[coat], `catAsleep:${coat}`), x, y, cell, scale, scale * breathe);
     const t = still ? 0.5 : ((now / 1400 + id * 0.37) % 1);
     ctx.globalAlpha = still ? 1 : Math.sin(t * Math.PI);
     ctx.font = `900 ${Math.round(cell * 0.42)}px ui-rounded, system-ui, sans-serif`;
@@ -261,9 +296,10 @@ export function drawCat(
     ctx.globalAlpha = 1;
     return;
   }
-  // A one-art-pixel hop every so often, out of step between cats.
-  const hop = still ? 0 : Math.sin(now / 160 + id * 2) > 0.6 ? u : 0;
-  drawScaled(ctx, sprite("cat"), x, y - hop, cell, scale, scale);
+  // Standing still, a one-art-pixel hop every so often, out of step between cats.
+  const hop = still || stepping ? 0 : Math.sin(now / 160 + id * 2) > 0.6 ? u : 0;
+  const name = stepping ? "catStep" : "cat";
+  drawScaled(ctx, sprite(name, COATS[coat], `${name}:${coat}`), x, y - hop, cell, scale, scale, facing === "left");
 }
 
 let lastFacing: "left" | "right" = "right";

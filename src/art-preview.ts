@@ -27,7 +27,15 @@ for (const kind of Object.keys(PROPS) as PropKind[]) {
   const { w, h } = PROPS[kind];
   figure(`${kind} ${w}×${h}`, w, h, (ctx) => drawProp(ctx, { kind, x: 0, y: 0 }, CELL));
 }
-figure("cat asleep, close up", 1, 1, (ctx) => drawCat(ctx, 0, 0, CELL, true, 0, 1, 1, true), 4);
+figure("cats close up: each coat standing, mid-stride, facing left, asleep", 8, 1, (ctx) => {
+  for (const id of [0, 1]) {
+    const x = id * 4 * CELL;
+    drawCat(ctx, x, 0, CELL, false, 0, 1, id, true, "right");
+    drawCat(ctx, x + CELL, 0, CELL, false, 0, 1, id, true, "right", true);
+    drawCat(ctx, x + CELL * 2, 0, CELL, false, 0, 1, id, true, "left");
+    drawCat(ctx, x + CELL * 3, 0, CELL, true, 0, 1, id, true);
+  }
+}, 2);
 figure("crate, cheese, cat, cat asleep, mouse", 5, 1, (ctx) => {
   drawBlock(ctx, 0, 0, CELL);
   drawCheese(ctx, CELL, 0, CELL, 1);

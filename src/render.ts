@@ -41,6 +41,8 @@ export class Renderer {
 
   private mouseSlide: Slide | null = null;
   private catSlides = new Map<number, Slide>();
+  /** Which way each cat last walked; a new cat faces the mouse. */
+  private catFacing = new Map<number, "left" | "right">();
   private blockSlides: Slide[] = [];
   private bump: { dir: Point; start: number } | null = null;
   private pops: Pop[] = [];
@@ -70,6 +72,7 @@ export class Renderer {
   clearAnimations(): void {
     this.mouseSlide = null;
     this.catSlides.clear();
+    this.catFacing.clear();
     this.blockSlides = [];
     this.bump = null;
     this.pops = [];
@@ -101,6 +104,7 @@ export class Renderer {
           break;
         case "cat-move":
           this.catSlides.set(e.id, { from: e.from, to: e.to, start: now, dur: motion(Math.min(220, catInterval * 0.6)) });
+          if (e.to.x !== e.from.x) this.catFacing.set(e.id, e.to.x > e.from.x ? "right" : "left");
           break;
         case "cheese":
           for (const at of e.at) this.pops.push({ at, start: now });
@@ -168,8 +172,13 @@ export class Renderer {
     }
 
     for (const cat of s.cats) {
-      const p = this.slidePos(this.catSlides.get(cat.id), cat, now);
-      drawCat(ctx, p.x * cell, p.y * cell, cell, cat.asleep, now, this.popScale(cat, now), cat.id, this.reducedMotion);
+      const slide = this.catSlides.get(cat.id);
+      const p = this.slidePos(slide, cat, now);
+      const facing = this.catFacing.get(cat.id) ?? (s.mouse.x < cat.x ? "left" : "right");
+      // Mid-stride through the middle of each step.
+      const t = slide && slide.dur > 0 ? (now - slide.start) / slide.dur : 1;
+      const stepping = !this.reducedMotion && t > 0.2 && t < 0.8 && slide!.to.x === cat.x && slide!.to.y === cat.y;
+      drawCat(ctx, p.x * cell, p.y * cell, cell, cat.asleep, now, this.popScale(cat, now), cat.id, this.reducedMotion, facing, stepping);
     }
 
     let m = this.slidePos(this.mouseSlide, s.mouse, now);
