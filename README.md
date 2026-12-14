@@ -1,6 +1,6 @@
 # Whisker Trap
 
-A cosy pixel-art puzzle game for tablets: push crates to box in the cats, then eat the cheese they turn into.
+A cozy pixel-art puzzle game for tablets: push crates to box in the cats, then eat the cheese they turn into.
 
 ![Level 5, the kitchen: crates fill the middle of a pink-and-cream checked floor, with a fridge, a dresser, an armchair and three grey cats around the edges](.github/screenshot.png)
 
