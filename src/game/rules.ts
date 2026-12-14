@@ -141,13 +141,18 @@ function random(s: State): number {
 const chebyshev = (a: Point, b: Point) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 const dist2 = (a: Point, b: Point) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
 
-/** The cells around `p` a cat could move into: floor with no other cat on it. The mouse's cell counts. */
+/**
+ * The cells around `p` a cat could move into: floor with no other cat on it. The mouse's cell counts.
+ * A diagonal move needs one of the two cells beside it open: a cat can't squeeze between two corners.
+ */
 function freeAround(s: State, p: Point): Point[] {
   const out: Point[] = [];
   for (const d of NEIGHBOURS) {
     const x = p.x + d.x;
     const y = p.y + d.y;
-    if (tileAt(s, x, y) === "floor" && !catAt(s, x, y)) out.push({ x, y });
+    if (tileAt(s, x, y) !== "floor" || catAt(s, x, y)) continue;
+    if (d.x !== 0 && d.y !== 0 && tileAt(s, p.x + d.x, p.y) !== "floor" && tileAt(s, p.x, p.y + d.y) !== "floor") continue;
+    out.push({ x, y });
   }
   return out;
 }

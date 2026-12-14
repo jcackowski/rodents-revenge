@@ -1,6 +1,7 @@
 import type { Dir, GameEvent, Point, State } from "./game/types.ts";
 import { tileAt } from "./game/rules.ts";
 import { PROPS } from "./game/props.ts";
+import { THEMES, type Theme } from "./themes.ts";
 import { drawCat, drawCheese, drawFloor, drawMouse, drawProp, drawWall, drawBlock, SPRITE_PX } from "./sprites.ts";
 
 interface Slide {
@@ -21,7 +22,7 @@ interface Floater {
   start: number;
 }
 
-const STEP_MS = 110;
+const STEP_MS = 100;
 const POP_MS = 320;
 const FLOAT_MS = 900;
 const BUMP_MS = 140;
@@ -36,6 +37,7 @@ export class Renderer {
   /** Size of one cell in device pixels. */
   cell = SPRITE_PX * 2;
   reducedMotion = false;
+  theme: Theme = THEMES[0];
 
   private mouseSlide: Slide | null = null;
   private catSlides = new Map<number, Slide>();
@@ -135,8 +137,8 @@ export class Renderer {
     for (let y = 0; y < s.height; y++) {
       for (let x = 0; x < s.width; x++) {
         const t = tileAt(s, x, y);
-        if (t === "wall" && !furnished.has(y * s.width + x)) drawWall(ctx, x * cell, y * cell, cell, x, y);
-        else drawFloor(ctx, x * cell, y * cell, cell, x, y);
+        if (t === "wall" && !furnished.has(y * s.width + x)) drawWall(ctx, x * cell, y * cell, cell, this.theme);
+        else drawFloor(ctx, x * cell, y * cell, cell, x, y, this.theme);
       }
     }
     for (const p of s.props) drawProp(ctx, p, cell);

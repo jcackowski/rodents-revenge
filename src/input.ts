@@ -1,8 +1,8 @@
 import type { Dir } from "./game/types.ts";
 
 /** Holding a direction moves once at once, again after FIRST_REPEAT_MS, then every REPEAT_MS. */
-export const FIRST_REPEAT_MS = 260;
-export const REPEAT_MS = 150;
+export const FIRST_REPEAT_MS = 200;
+export const REPEAT_MS = 120;
 /** How far a finger travels before it counts as a swipe, in CSS pixels. */
 const SWIPE_PX = 28;
 /** The middle of the D-pad, as a fraction of its size, where a finger means no direction. */

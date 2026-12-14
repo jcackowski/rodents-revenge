@@ -1,19 +1,22 @@
 // Dev-only page (art.html): every sprite and piece of furniture on the floor, at the scale used on an iPad.
 import { PROPS, type PropKind } from "./game/props.ts";
+import { THEMES } from "./themes.ts";
 import { SPRITE_PX, drawBlock, drawCat, drawCheese, drawFloor, drawMouse, drawProp } from "./sprites.ts";
 
 const CELL = SPRITE_PX * 4;
 const root = document.getElementById("art")!;
 
-function figure(label: string, w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void): void {
+/** `zoom` shows the piece larger than in the game, for close work on the art. */
+function figure(label: string, w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void, zoom = 1): void {
   const fig = document.createElement("figure");
   const canvas = document.createElement("canvas");
   canvas.width = w * CELL;
   canvas.height = h * CELL;
   const ctx = canvas.getContext("2d")!;
   ctx.imageSmoothingEnabled = false;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) drawFloor(ctx, x * CELL, y * CELL, CELL, x, y);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) drawFloor(ctx, x * CELL, y * CELL, CELL, x, y, THEMES[0]);
   draw(ctx);
+  canvas.style.width = `${canvas.width * zoom}px`;
   const cap = document.createElement("figcaption");
   cap.textContent = label;
   fig.append(canvas, cap);
@@ -24,9 +27,11 @@ for (const kind of Object.keys(PROPS) as PropKind[]) {
   const { w, h } = PROPS[kind];
   figure(`${kind} ${w}×${h}`, w, h, (ctx) => drawProp(ctx, { kind, x: 0, y: 0 }, CELL));
 }
-figure("crate, cheese, cat, mouse", 4, 1, (ctx) => {
+figure("cat asleep, close up", 1, 1, (ctx) => drawCat(ctx, 0, 0, CELL, true, 0, 1, 1, true), 4);
+figure("crate, cheese, cat, cat asleep, mouse", 5, 1, (ctx) => {
   drawBlock(ctx, 0, 0, CELL);
   drawCheese(ctx, CELL, 0, CELL, 1);
   drawCat(ctx, CELL * 2, 0, CELL, false, 0, 1, 1, true);
-  drawMouse(ctx, CELL * 3, 0, CELL, "right", 0);
+  drawCat(ctx, CELL * 3, 0, CELL, true, 0, 1, 1, true);
+  drawMouse(ctx, CELL * 4, 0, CELL, "right", 0);
 });

@@ -1,6 +1,7 @@
 import { PROPS } from "./game/props.ts";
 import type { Dir, Prop } from "./game/types.ts";
 import { PROP_ART } from "./props-art.ts";
+import type { Theme } from "./themes.ts";
 
 /** Sprites are 16 by 16 art pixels, drawn at a whole number of device pixels per art pixel. */
 export const SPRITE_PX = 16;
@@ -86,18 +87,18 @@ export const ART: Record<string, string[]> = {
     "................",
     "................",
     "................",
-    "................",
     ".........k...k..",
-    ".....kkkkckkkck.",
-    "...kkccccccccck.",
-    "..kccccccccccck.",
-    ".kcCcCcccccccck.",
-    "kcccCcccccekeck.",
-    "kCcccccccccrccCk",
-    ".kCccccccccccCk.",
-    "..kCCccccccCCk..",
-    "...kkCCCCCCkk...",
-    ".....kkkkkk.....",
+    "........kck.kck.",
+    "....kkkkcrckcrck",
+    "..kkcCcCCccccckk",
+    ".kccCcccccccccck",
+    "kcccccccceeceeck",
+    "kCcCcccccccrccck",
+    "kCCccccccccccck.",
+    "kCkkkkkkkkkkkk..",
+    "kCcCCcCCcCCwwk..",
+    ".kkkkkkkkkkkk...",
+    "................",
   ],
   cheese: [
     "................",
@@ -155,15 +156,12 @@ export const ART: Record<string, string[]> = {
   ],
 };
 
-const FLOOR_A = "#a8d5ba";
-const FLOOR_B = "#93c7a8";
-const FLOOR_FLECK = "#c4e6cf";
-
 type Sprite = HTMLCanvasElement;
 const cache = new Map<string, Sprite>();
 
-function sprite(name: string): Sprite {
-  let c = cache.get(name);
+/** A sprite as a canvas, drawn once. `colours` replaces palette entries, for the walls of each theme. */
+function sprite(name: string, colours: Record<string, string> = {}, key = name): Sprite {
+  let c = cache.get(key);
   if (c) return c;
   const rows = ART[name] ?? PROP_ART[name as keyof typeof PROP_ART];
   c = document.createElement("canvas");
@@ -173,7 +171,7 @@ function sprite(name: string): Sprite {
   rows.forEach((row, y) => {
     [...row].forEach((ch, x) => {
       if (ch === ".") return;
-      ctx.fillStyle = PALETTE[ch];
+      ctx.fillStyle = colours[ch] ?? PALETTE[ch];
       ctx.fillRect(x, y, 1, 1);
     });
   });
@@ -181,12 +179,23 @@ function sprite(name: string): Sprite {
   return c;
 }
 
-/** Linoleum checks with a few pale flecks, the same for a cell every frame. */
-export function drawFloor(ctx: CanvasRenderingContext2D, x: number, y: number, cell: number, gx: number, gy: number): void {
-  ctx.fillStyle = (gx + gy) % 2 === 0 ? FLOOR_A : FLOOR_B;
-  ctx.fillRect(x, y, cell, cell);
+/** The theme's floor, the same for a cell every frame: checks, or a basketweave of short boards. */
+export function drawFloor(ctx: CanvasRenderingContext2D, x: number, y: number, cell: number, gx: number, gy: number, theme: Theme): void {
   const u = cell / SPRITE_PX;
-  ctx.fillStyle = FLOOR_FLECK;
+  const odd = (gx + gy) % 2 === 1;
+  ctx.fillStyle = odd ? theme.floorB : theme.floorA;
+  ctx.fillRect(x, y, cell, cell);
+  if (theme.pattern === "weave") {
+    // Three boards a tile, running across on even tiles and down on odd ones.
+    ctx.fillStyle = theme.seam;
+    for (const at of [5, 10]) {
+      if (odd) ctx.fillRect(x + at * u, y, u, cell);
+      else ctx.fillRect(x, y + at * u, cell, u);
+    }
+    ctx.fillRect(x, y + cell - u, cell, u);
+    ctx.fillRect(x + cell - u, y, u, cell);
+  }
+  ctx.fillStyle = theme.fleck;
   let h = (gx * 73856093) ^ (gy * 19349663);
   for (let i = 0; i < 3; i++) {
     h = (h * 1103515245 + 12345) & 0x7fffffff;
@@ -196,8 +205,8 @@ export function drawFloor(ctx: CanvasRenderingContext2D, x: number, y: number, c
   }
 }
 
-export function drawWall(ctx: CanvasRenderingContext2D, x: number, y: number, cell: number, _gx: number, _gy: number): void {
-  ctx.drawImage(sprite("wall"), x, y, cell, cell);
+export function drawWall(ctx: CanvasRenderingContext2D, x: number, y: number, cell: number, theme: Theme): void {
+  ctx.drawImage(sprite("wall", theme.wall, `wall:${theme.name}`), x, y, cell, cell);
 }
 
 /** Furniture fills its cells exactly; `cell` is the size of one cell. */

@@ -6,6 +6,7 @@ import { Renderer } from "./render.ts";
 import { SPRITE_PX } from "./sprites.ts";
 import { CAT_INTERVAL, loadProgress, loadSettings, saveProgress, saveSettings, type Settings, type Speed } from "./settings.ts";
 import { Sound } from "./sound.ts";
+import { themeFor } from "./themes.ts";
 
 type Screen = "title" | "playing" | "paused" | "level-clear" | "game-over";
 
@@ -38,6 +39,7 @@ let state: State = newGame(progress.level, 0);
 let facing: Dir = "right";
 
 function newGame(levelIndex: number, score: number): State {
+  renderer.theme = themeFor(levelIndex);
   const s = createGame(LEVELS[levelIndex], levelIndex, {
     catInterval: CAT_INTERVAL[settings.speed],
     lives: START_LIVES,

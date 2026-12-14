@@ -243,3 +243,17 @@ describe("the end of a level", () => {
     expect(s.score).toBe(LEVEL_BONUS);
   });
 });
+
+describe("diagonal moves", () => {
+  it("can't squeeze between two blocks that touch at the corners", () => {
+    // The cat at (1,1) could only leave by (2,2), between the blocks at (2,1) and (1,2).
+    const s = tick(game(["######", "#Co..#", "#o...#", "#...M#", "######"], [1]), INTERVAL);
+    expect(s.cats).toHaveLength(0);
+    expect(tileAt(s, 1, 1)).toBe("cheese");
+  });
+
+  it("can pass a single block at a corner", () => {
+    const s = tick(game(["######", "#Co..#", "#....#", "#...M#", "######"], [1]), INTERVAL);
+    expect(s.cats[0]).toMatchObject({ x: 2, y: 2 });
+  });
+});
