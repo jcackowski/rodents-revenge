@@ -13,7 +13,7 @@ It's built for an iPad first, with big controls, an adjustable pace and no time 
 - You're the mouse. Walk into a crate to push it, and a whole line of crates moves with it unless something blocks the end.
 - Cats chase you. Push crates around a cat until it has nowhere to go, and it curls up asleep.
 - When every cat in a wave is asleep, they all turn into cheese. Each piece is worth 100 points, then the next wave arrives.
-- Trap the last wave to clear the level and earn a 500-point bonus. Cheese you haven't eaten by then doesn't count.
+- Trap the last wave, then eat the cheese it leaves to clear the level and earn a 500-point bonus. If some cheese is out of reach, tap Finish level; uneaten cheese doesn't count.
 - A cat that reaches you costs a life. You have three per level.
 - Furniture never moves, and cats can't squeeze diagonally between two corners.
 

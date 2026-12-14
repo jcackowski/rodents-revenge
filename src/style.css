@@ -214,6 +214,11 @@ button {
   background: var(--plum-3);
 }
 
+.finish-btn {
+  grid-column: 1 / -1;
+  margin-top: var(--s-3);
+}
+
 /* ---- D-pad: a chunky butter-yellow cross ---- */
 
 .dpad {

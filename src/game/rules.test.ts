@@ -8,6 +8,7 @@ import {
   OVERHEAT_MS,
   WAVE_DELAY_MS,
   createGame,
+  finishLevel,
   heat,
   move,
   tick,
@@ -104,7 +105,7 @@ describe("cats", () => {
     const s = move(s0, "right");
     expect(s.cats).toHaveLength(0);
     expect(tileAt(s, 4, 1)).toBe("cheese");
-    expect(s.events.map((e) => e.type)).toEqual(["push", "cat-asleep", "cheese", "level-clear"]);
+    expect(s.events.map((e) => e.type)).toEqual(["push", "cat-asleep", "cheese"]);
   });
 
   it("wait asleep while another cat of the wave is free, and wake when a cell opens", () => {
@@ -250,22 +251,40 @@ describe("cats next to other cats", () => {
 });
 
 describe("the end of a level", () => {
-  it("comes when the last wave is trapped, even if its cheese can't be reached", () => {
-    const s0 = game(["######", "#Mo.C#", "#oooo#", "######"], [1], [{ x: 4, y: 1 }]);
-    const s = move(s0, "right");
-    expect(s.phase).toBe("level-clear");
+  // Pushing right traps the only cat at (4,1). The mouse can then go round and push the row under the
+  // cheese aside to reach it.
+  const lastWave = () => game(["#######", "#Mo.C##", "#.ooo.#", "#.....#", "#######"], [1], [{ x: 4, y: 1 }]);
+
+  it("waits for the last wave's cheese to be eaten", () => {
+    const s = move(lastWave(), "right");
+    expect(s.lastWaveTrapped).toBe(true);
+    expect(s.phase).toBe("playing");
+    expect(tileAt(s, 4, 1)).toBe("cheese");
+    expect(tick(s, 10 * INTERVAL).phase).toBe("playing");
   });
 
-  it("doesn't score cheese left on the board", () => {
+  it("comes when the mouse eats the last piece", () => {
+    let s = move(lastWave(), "right");
+    for (const d of ["left", "down", "down", "right", "right", "right", "right", "up", "left", "up"] as const) s = move(s, d);
+    expect(s.phase).toBe("level-clear");
+    expect(s.score).toBe(CHEESE_POINTS + LEVEL_BONUS);
+    expect(s.events.map((e) => e.type)).toEqual(["step", "eat", "level-clear"]);
+  });
+
+  it("comes when the player finishes the level, without scoring cheese left on the board", () => {
     // Wave 1's cheese at (5,3) is never eaten; wave 2's cat is trapped at (4,1).
     const s0 = game(["#######", "#Mo.C##", "#oooo##", "#.....#", "#######"], [1, 1], [{ x: 4, y: 1 }]);
     s0.tiles[3 * s0.width + 5] = "cheese";
     s0.wave = 1;
-    const s = move(s0, "right");
+    const s = finishLevel(move(s0, "right"));
     expect(s.phase).toBe("level-clear");
     expect(s.score).toBe(LEVEL_BONUS);
-    expect(tileAt(s, 5, 3)).toBe("cheese");
-    expect(tileAt(s, 4, 1)).toBe("cheese");
+    expect(s.events).toEqual([{ type: "level-clear", bonus: LEVEL_BONUS }]);
+  });
+
+  it("can't be finished while cats are still out", () => {
+    const s = lastWave();
+    expect(finishLevel(s)).toBe(s);
   });
 });
 

@@ -87,6 +87,7 @@ export function createGame(level: Level, levelIndex: number, options: GameOption
     sinceBump: Infinity,
     timer: 0,
     spawnTimer: null,
+    lastWaveTrapped: false,
     catClock: 0,
     catInterval: options.catInterval,
     seed: (options.seed ?? Date.now()) >>> 0,
@@ -219,6 +220,7 @@ export function move(prev: State, dir: Dir): State {
     setTile(s, to.x, to.y, "floor");
     s.score += CHEESE_POINTS;
     s.events.push({ type: "eat", at: to, points: CHEESE_POINTS });
+    if (s.lastWaveTrapped && !s.tiles.includes("cheese")) levelClear(s);
   }
   return s;
 }
@@ -365,7 +367,7 @@ function updateSleep(s: State): void {
     s.cats = [];
     s.events.push({ type: "cheese", at });
     if (s.wave < s.waves.length - 1) s.spawnTimer = WAVE_DELAY_MS;
-    else levelClear(s);
+    else s.lastWaveTrapped = true;
   }
 }
 
@@ -422,7 +424,15 @@ function spawnWave(s: State, count: number): void {
   s.events.push({ type: "wave", at });
 }
 
-/** The last wave is trapped. Only cheese the mouse ate scores; what's left on the board is forfeit. */
+/** Ends the level once the last wave is trapped, leaving any uneaten cheese unscored. */
+export function finishLevel(prev: State): State {
+  if (!prev.lastWaveTrapped || (prev.phase !== "playing" && prev.phase !== "overheated")) return prev;
+  const s = clone(prev);
+  levelClear(s);
+  return s;
+}
+
+/** The level is over. Only cheese the mouse ate scores; what's left on the board is forfeit. */
 function levelClear(s: State): void {
   s.phase = "level-clear";
   s.score += LEVEL_BONUS;

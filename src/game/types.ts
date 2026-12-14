@@ -80,6 +80,11 @@ export interface State {
   timer: number;
   /** Milliseconds until the next wave arrives, or null when none is due. */
   spawnTimer: number | null;
+  /**
+   * The last wave has turned to cheese and no cats are left. The level ends when the mouse eats the last
+   * piece or the player finishes it with `finishLevel`.
+   */
+  lastWaveTrapped: boolean;
   /** Milliseconds since the cats last moved. */
   catClock: number;
   /** Milliseconds between cat moves. */

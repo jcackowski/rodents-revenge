@@ -1,5 +1,5 @@
 import { LEVELS } from "./game/levels.ts";
-import { LEVEL_BONUS, START_LIVES, createGame, heat, move, tick, transpose } from "./game/rules.ts";
+import { LEVEL_BONUS, START_LIVES, createGame, finishLevel, heat, move, tick, transpose } from "./game/rules.ts";
 import type { Dir, GameEvent, State } from "./game/types.ts";
 import { Input } from "./input.ts";
 import { Renderer } from "./render.ts";
@@ -22,6 +22,7 @@ const overlayActions = $("overlay-actions");
 const hudLevel = $("hud-level");
 const hudScore = $("hud-score");
 const hudLives = $("hud-lives");
+const finishBtn = $<HTMLButtonElement>("finish-btn");
 const updateBanner = $("update-banner");
 const updateBannerText = $("update-banner-text");
 
@@ -86,9 +87,12 @@ const HEART_EMPTY = `<svg viewBox="0 0 16 13" shape-rendering="crispEdges" aria-
 
 let hudKey = "";
 function updateHud(): void {
-  const key = `${state.levelIndex}|${state.score}|${state.lives}`;
+  // Once the last wave is cheese, the player can stop hunting for pieces they can't reach.
+  const canFinish = state.lastWaveTrapped && state.phase !== "level-clear";
+  const key = `${state.levelIndex}|${state.score}|${state.lives}|${canFinish}`;
   if (key === hudKey) return;
   hudKey = key;
+  finishBtn.hidden = !canFinish;
   hudLevel.textContent = `Level ${state.levelIndex + 1}`;
   hudScore.textContent = String(state.score);
   hudLives.innerHTML = Array.from({ length: START_LIVES }, (_, i) => (i < state.lives ? HEART : HEART_EMPTY)).join("");
@@ -381,6 +385,10 @@ const input = new Input(
 );
 input.dpadEnabled = settings.dpad;
 input.swipeEnabled = settings.swipe;
+
+finishBtn.addEventListener("click", () => {
+  if (screen === "playing") apply(finishLevel(state), performance.now());
+});
 
 $("pause-btn").addEventListener("click", () => {
   sound.unlock();
