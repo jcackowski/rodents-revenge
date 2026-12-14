@@ -1,81 +1,216 @@
-/** Sound effects made on the fly with Web Audio: short tones with quick envelopes, no files to load. */
+/**
+ * Sound effects made on the fly with Web Audio, with no files to load. Each effect is a list of voices: a tone
+ * (an oscillator) or a burst of noise, each with its own pitch or filter sweep and a quick fade in and out.
+ */
 
 export type SoundName =
   | "step"
   | "push"
   | "bump"
+  | "meow"
   | "asleep"
   | "cheese"
   | "eat"
   | "caught"
-  | "wave"
   | "clear"
   | "over"
   | "click";
 
-interface Tone {
-  type: OscillatorType;
-  /** Start and end frequency, in Hz. */
-  from: number;
-  to: number;
-  /** Start time after the sound begins, and length, in seconds. */
+interface Voice {
+  /** An oscillator shape, or "noise" for a burst of white noise. */
+  kind: OscillatorType | "noise";
+  /** Start time after the effect begins, and length, in seconds. */
   at: number;
   dur: number;
   vol: number;
+  /** Oscillator pitch in Hz, sliding from `from` to `to`. */
+  from?: number;
+  to?: number;
+  /** Wobble the pitch: depth in Hz at `rate` times a second. */
+  vibrato?: { depth: number; rate: number };
+  /** Shape the sound with a filter whose frequency slides from `from` to `to`. */
+  filter?: { type: BiquadFilterType; from: number; to?: number; q?: number };
+  /** Wobble the volume `rate` times a second, for a purr. */
+  tremolo?: number;
+  /** Seconds to reach full volume. */
+  attack?: number;
 }
 
-const note = (type: OscillatorType, freq: number, at: number, dur: number, vol = 0.3): Tone => ({ type, from: freq, to: freq, at, dur, vol });
-const slide = (type: OscillatorType, from: number, to: number, at: number, dur: number, vol = 0.3): Tone => ({ type, from, to, at, dur, vol });
+const tone = (kind: OscillatorType, from: number, to: number, at: number, dur: number, vol: number, extra: Partial<Voice> = {}): Voice => ({
+  kind,
+  from,
+  to,
+  at,
+  dur,
+  vol,
+  ...extra,
+});
 
-const SOUNDS: Record<SoundName, Tone[]> = {
-  step: [slide("triangle", 520, 600, 0, 0.04, 0.12)],
-  push: [slide("square", 160, 90, 0, 0.09, 0.12), slide("triangle", 90, 60, 0, 0.1, 0.25)],
-  bump: [slide("square", 120, 100, 0, 0.06, 0.1)],
-  asleep: [slide("sine", 620, 330, 0, 0.35, 0.3)],
-  cheese: [523, 659, 784, 1047].map((f, i) => note("triangle", f, i * 0.07, 0.1, 0.28)),
-  eat: [slide("sine", 880, 1320, 0, 0.09, 0.3), note("triangle", 1568, 0.07, 0.06, 0.15)],
-  caught: [slide("square", 440, 110, 0, 0.45, 0.14), slide("triangle", 330, 80, 0.05, 0.45, 0.2)],
-  wave: [slide("sine", 700, 950, 0, 0.12, 0.2), slide("sine", 950, 620, 0.12, 0.18, 0.2)],
-  clear: [523, 659, 784, 659, 1047].map((f, i) => note("triangle", f, i * 0.1, i === 4 ? 0.35 : 0.12, 0.3)),
-  over: [392, 330, 262].map((f, i) => note("triangle", f, i * 0.2, 0.25, 0.3)),
-  click: [note("triangle", 1100, 0, 0.03, 0.1)],
+const noise = (filter: Voice["filter"], at: number, dur: number, vol: number, extra: Partial<Voice> = {}): Voice => ({
+  kind: "noise",
+  filter,
+  at,
+  dur,
+  vol,
+  ...extra,
+});
+
+// C major, from C5.
+const C5 = 523.25;
+const E5 = 659.25;
+const G5 = 783.99;
+const A5 = 880;
+const C6 = 1046.5;
+const E6 = 1318.5;
+const G4 = 392;
+const E4 = 329.63;
+const C4 = 261.63;
+
+const SOUNDS: Record<SoundName, Voice[]> = {
+  // A light patter: a tick of bright noise and a tiny high blip.
+  step: [
+    noise({ type: "bandpass", from: 3200, q: 1.5 }, 0, 0.03, 0.18),
+    tone("sine", 900, 760, 0, 0.035, 0.06),
+  ],
+  // A wooden crate sliding: a low thunk with a short scrape.
+  push: [
+    tone("triangle", 150, 70, 0, 0.12, 0.35),
+    noise({ type: "lowpass", from: 900, to: 300, q: 0.8 }, 0, 0.14, 0.3),
+    noise({ type: "bandpass", from: 1800, to: 900, q: 3 }, 0.01, 0.08, 0.08),
+  ],
+  // A dull knock against something that won't move.
+  bump: [tone("sine", 170, 110, 0, 0.07, 0.3), noise({ type: "lowpass", from: 500, q: 0.7 }, 0, 0.05, 0.2)],
+  // A meow: a buzzy tone through a vowel-like filter, rising then falling.
+  meow: [
+    tone("sawtooth", 520, 760, 0, 0.14, 0.45, { filter: { type: "bandpass", from: 900, to: 1600, q: 2 }, attack: 0.04 }),
+    tone("sawtooth", 760, 480, 0.14, 0.26, 0.45, { filter: { type: "bandpass", from: 1600, to: 800, q: 2 }, vibrato: { depth: 12, rate: 7 } }),
+  ],
+  // A sleepy yawn, then a short purr.
+  asleep: [
+    tone("sine", 640, 320, 0, 0.4, 0.22, { vibrato: { depth: 6, rate: 5 }, attack: 0.05 }),
+    noise({ type: "lowpass", from: 260, q: 1 }, 0.35, 0.6, 0.35, { tremolo: 24, attack: 0.08 }),
+  ],
+  // Cheese appears: a quick rising sparkle.
+  cheese: [
+    ...[C5, E5, G5, C6].map((f, i) => tone("triangle", f, f, i * 0.06, 0.12, 0.22)),
+    ...[E6, G5 * 2, C6 * 2].map((f, i) => tone("sine", f, f, 0.2 + i * 0.05, 0.1, 0.07)),
+  ],
+  // Nom: two chewy blips and a bright ding.
+  eat: [
+    tone("square", 300, 520, 0, 0.06, 0.1, { filter: { type: "lowpass", from: 1200 } }),
+    tone("square", 340, 580, 0.08, 0.06, 0.1, { filter: { type: "lowpass", from: 1200 } }),
+    tone("sine", C6 * 1.5, C6 * 1.5, 0.15, 0.18, 0.16),
+  ],
+  // A cat's hiss and a falling tone.
+  caught: [
+    noise({ type: "highpass", from: 2500, q: 0.7 }, 0, 0.35, 0.22, { attack: 0.02 }),
+    tone("triangle", 520, 130, 0.1, 0.5, 0.3),
+  ],
+  // A short happy jingle ending on a chord.
+  clear: [
+    ...[C5, E5, G5, A5, G5].map((f, i) => tone("triangle", f, f, i * 0.11, 0.1, 0.26)),
+    ...[C5, E5, G5, C6].map((f) => tone("triangle", f, f, 0.58, 0.5, 0.16)),
+  ],
+  // Three falling notes, gently.
+  over: [G4, E4, C4].map((f, i) => tone("triangle", f, f * (i === 2 ? 0.94 : 1), i * 0.22, i === 2 ? 0.5 : 0.2, 0.18)),
+  click: [noise({ type: "bandpass", from: 2400, q: 2 }, 0, 0.02, 0.15), tone("sine", 1200, 1000, 0, 0.03, 0.06)],
 };
 
 export class Sound {
   enabled = true;
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
+  private noiseBuffer: AudioBuffer | null = null;
+  private steps = 0;
 
-  /** iPadOS only allows audio after a touch: call this from a touch or click handler. */
+  /** iPadOS only allows audio after a tap: call this from a tap or click handler. */
   unlock(): void {
     if (!this.ctx) {
       const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!Ctx) return;
       this.ctx = new Ctx();
       this.master = this.ctx.createGain();
-      this.master.gain.value = 0.6;
+      this.master.gain.value = 0.7;
       this.master.connect(this.ctx.destination);
+      const len = this.ctx.sampleRate;
+      this.noiseBuffer = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+      const data = this.noiseBuffer.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
     }
-    if (this.ctx.state === "suspended") void this.ctx.resume();
+    if (this.ctx.state !== "running") void this.ctx.resume();
   }
 
   play(name: SoundName): void {
     if (!this.enabled || !this.ctx || !this.master || this.ctx.state !== "running") return;
+    // Alternate footsteps slightly in pitch, so walking doesn't sound like one note.
+    const detune = name === "step" ? (this.steps++ % 2 === 0 ? 1 : 0.86) : 1;
     const t0 = this.ctx.currentTime + 0.005;
-    for (const tone of SOUNDS[name]) {
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = tone.type;
-      const start = t0 + tone.at;
-      const end = start + tone.dur;
-      osc.frequency.setValueAtTime(tone.from, start);
-      if (tone.to !== tone.from) osc.frequency.exponentialRampToValueAtTime(tone.to, end);
-      gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.exponentialRampToValueAtTime(tone.vol, start + Math.min(0.01, tone.dur / 4));
-      gain.gain.exponentialRampToValueAtTime(0.0001, end);
-      osc.connect(gain).connect(this.master);
-      osc.start(start);
-      osc.stop(end + 0.02);
+    for (const v of SOUNDS[name]) this.voice(v, t0, detune);
+  }
+
+  private voice(v: Voice, t0: number, detune: number): void {
+    const ctx = this.ctx!;
+    const start = t0 + v.at;
+    const end = start + v.dur;
+
+    let source: AudioScheduledSourceNode;
+    if (v.kind === "noise") {
+      const n = ctx.createBufferSource();
+      n.buffer = this.noiseBuffer;
+      n.loop = true;
+      n.playbackRate.value = detune;
+      source = n;
+    } else {
+      const osc = ctx.createOscillator();
+      osc.type = v.kind;
+      const from = (v.from ?? 440) * detune;
+      const to = (v.to ?? v.from ?? 440) * detune;
+      osc.frequency.setValueAtTime(from, start);
+      if (to !== from) osc.frequency.exponentialRampToValueAtTime(to, end);
+      if (v.vibrato) {
+        const lfo = ctx.createOscillator();
+        const depth = ctx.createGain();
+        lfo.frequency.value = v.vibrato.rate;
+        depth.gain.value = v.vibrato.depth;
+        lfo.connect(depth).connect(osc.frequency);
+        lfo.start(start);
+        lfo.stop(end + 0.02);
+      }
+      source = osc;
     }
+
+    let node: AudioNode = source;
+    if (v.filter) {
+      const f = ctx.createBiquadFilter();
+      f.type = v.filter.type;
+      f.Q.value = v.filter.q ?? 1;
+      f.frequency.setValueAtTime(v.filter.from, start);
+      if (v.filter.to) f.frequency.exponentialRampToValueAtTime(v.filter.to, end);
+      node = node.connect(f);
+    }
+
+    const gain = ctx.createGain();
+    const attack = Math.min(v.attack ?? 0.005, v.dur / 2);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(v.vol, start + attack);
+    gain.gain.exponentialRampToValueAtTime(0.0001, end);
+    node = node.connect(gain);
+
+    if (v.tremolo) {
+      const trem = ctx.createGain();
+      const lfo = ctx.createOscillator();
+      const depth = ctx.createGain();
+      trem.gain.value = 0.5;
+      depth.gain.value = 0.5;
+      lfo.frequency.value = v.tremolo;
+      lfo.connect(depth).connect(trem.gain);
+      lfo.start(start);
+      lfo.stop(end + 0.02);
+      node = node.connect(trem);
+    }
+
+    node.connect(this.master!);
+    source.start(start);
+    source.stop(end + 0.02);
   }
 }

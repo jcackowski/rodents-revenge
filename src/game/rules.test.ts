@@ -177,3 +177,35 @@ describe("transpose", () => {
     expect(back.tiles).toEqual(s.tiles);
   });
 });
+
+/** The share of crates that can be pushed at all: part of a line that some floor cell can push into open floor. */
+function movableShare(s: State): number {
+  const dirs = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+  const movable = new Set<string>();
+  let crates = 0;
+  for (let y = 0; y < s.height; y++) {
+    for (let x = 0; x < s.width; x++) {
+      if (tileAt(s, x, y) === "block") crates++;
+      if (tileAt(s, x, y) !== "floor") continue;
+      for (const [dx, dy] of dirs) {
+        const line: string[] = [];
+        let cx = x + dx;
+        let cy = y + dy;
+        while (tileAt(s, cx, cy) === "block") {
+          line.push(`${cx},${cy}`);
+          cx += dx;
+          cy += dy;
+        }
+        if (line.length > 0 && tileAt(s, cx, cy) === "floor") line.forEach((k) => movable.add(k));
+      }
+    }
+  }
+  return crates === 0 ? 1 : movable.size / crates;
+}
+
+describe("level layouts", () => {
+  it.each(LEVELS.map((l, i) => [l.name, i] as const))("%s has crates that can be pushed", (_, i) => {
+    const s = createGame(LEVELS[i], i, { catInterval: INTERVAL, seed: 42 });
+    expect(movableShare(s)).toBeGreaterThanOrEqual(0.6);
+  });
+});

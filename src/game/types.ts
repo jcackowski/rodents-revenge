@@ -1,3 +1,6 @@
+import type { PropKind } from "./props.ts";
+
+/** Furniture counts as "wall": nothing moves through it. */
 export type Tile = "floor" | "wall" | "block" | "cheese";
 
 export type Dir = "up" | "down" | "left" | "right";
@@ -33,10 +36,19 @@ export type GameEvent =
   | { type: "level-clear"; bonus: number }
   | { type: "game-over" };
 
+export interface Prop {
+  kind: PropKind;
+  /** Top-left cell. */
+  x: number;
+  y: number;
+}
+
 export interface Level {
   name: string;
-  /** Rows of: `#` wall, `o` block, `.` floor, `M` mouse start (on floor). */
+  /** Rows of: `#` wall, `o` block, `.` floor, `M` mouse start (on floor), `+` a cell of furniture. */
   rows: string[];
+  /** The furniture, which must cover exactly the `+` cells. */
+  props?: Prop[];
   /** Cats in each wave, in order. */
   waves: number[];
 }
@@ -46,6 +58,7 @@ export interface State {
   height: number;
   /** Row-major, `width * height`. */
   tiles: Tile[];
+  props: Prop[];
   mouse: Point;
   start: Point;
   cats: Cat[];

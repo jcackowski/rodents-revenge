@@ -158,7 +158,7 @@ function startLevel(levelIndex: number, score = 0): void {
   updateHud();
   hideOverlay();
   screen = "playing";
-  sound.play("wave");
+  sound.play("meow");
 }
 
 function pause(): void {
@@ -313,7 +313,7 @@ function playSound(e: GameEvent): void {
       sound.play("caught");
       break;
     case "wave":
-      sound.play("wave");
+      sound.play("meow");
       break;
     case "level-clear":
       sound.play("clear");
@@ -382,6 +382,7 @@ if (import.meta.env.DEV) {
         return screen;
       },
       settings: settings as Settings,
+      sound,
     },
   });
 }

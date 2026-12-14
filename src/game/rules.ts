@@ -1,4 +1,5 @@
-import type { Cat, Dir, Level, Point, State, Tile } from "./types.ts";
+import { PROPS } from "./props.ts";
+import type { Cat, Dir, Level, Point, Prop, State, Tile } from "./types.ts";
 
 export const CHEESE_POINTS = 100;
 export const LEVEL_BONUS = 500;
@@ -46,6 +47,7 @@ export function createGame(level: Level, levelIndex: number, options: GameOption
       if (ch === "#") tiles.push("wall");
       else if (ch === "o") tiles.push("block");
       else if (ch === ".") tiles.push("floor");
+      else if (ch === "+") tiles.push("wall");
       else if (ch === "M") {
         tiles.push("floor");
         start = { x, y };
@@ -53,10 +55,13 @@ export function createGame(level: Level, levelIndex: number, options: GameOption
     }
   });
   if (!start) throw new Error(`Level "${level.name}" has no mouse start (M)`);
+  const props = level.props ?? [];
+  checkProps(level, props, width);
   const s: State = {
     width,
     height,
     tiles,
+    props: props.map((p) => ({ ...p })),
     mouse: { ...(start as Point) },
     start,
     cats: [],
@@ -78,6 +83,26 @@ export function createGame(level: Level, levelIndex: number, options: GameOption
   return s;
 }
 
+/** Throws unless the furniture covers exactly the level's `+` cells, each cell once. */
+function checkProps(level: Level, props: Prop[], width: number): void {
+  const covered = new Set<number>();
+  for (const p of props) {
+    const { w, h } = PROPS[p.kind];
+    for (let y = p.y; y < p.y + h; y++) {
+      for (let x = p.x; x < p.x + w; x++) {
+        if (level.rows[y]?.[x] !== "+") throw new Error(`Level "${level.name}": ${p.kind} at ${p.x},${p.y} covers ${x},${y}, which isn't marked +`);
+        if (covered.has(y * width + x)) throw new Error(`Level "${level.name}": two pieces of furniture cover ${x},${y}`);
+        covered.add(y * width + x);
+      }
+    }
+  }
+  level.rows.forEach((row, y) =>
+    [...row].forEach((ch, x) => {
+      if (ch === "+" && !covered.has(y * width + x)) throw new Error(`Level "${level.name}": ${x},${y} is marked + but has no furniture`);
+    }),
+  );
+}
+
 export function tileAt(s: State, x: number, y: number): Tile {
   if (x < 0 || y < 0 || x >= s.width || y >= s.height) return "wall";
   return s.tiles[y * s.width + x];
@@ -95,6 +120,7 @@ function clone(s: State): State {
   return {
     ...s,
     tiles: s.tiles.slice(),
+    props: s.props.map((p) => ({ ...p })),
     mouse: { ...s.mouse },
     start: { ...s.start },
     cats: s.cats.map((c) => ({ ...c })),
@@ -333,5 +359,6 @@ export function transpose(prev: State): State {
   s.mouse = flip(prev.mouse);
   s.start = flip(prev.start);
   s.cats = prev.cats.map((c) => ({ ...c, ...flip(c) }));
+  s.props = prev.props.map((p) => ({ kind: PROPS[p.kind].turned, ...flip(p) }));
   return s;
 }

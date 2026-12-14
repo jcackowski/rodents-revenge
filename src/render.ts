@@ -1,6 +1,7 @@
 import type { Dir, GameEvent, Point, State } from "./game/types.ts";
 import { tileAt } from "./game/rules.ts";
-import { drawCat, drawCheese, drawFloor, drawMouse, drawWall, drawBlock, SPRITE_PX } from "./sprites.ts";
+import { PROPS } from "./game/props.ts";
+import { drawCat, drawCheese, drawFloor, drawMouse, drawProp, drawWall, drawBlock, SPRITE_PX } from "./sprites.ts";
 
 interface Slide {
   from: Point;
@@ -125,13 +126,20 @@ export class Renderer {
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
 
+    // Furniture stands on the floor, so its cells get floor drawn under them.
+    const furnished = new Set<number>();
+    for (const p of s.props) {
+      const { w, h } = PROPS[p.kind];
+      for (let y = p.y; y < p.y + h; y++) for (let x = p.x; x < p.x + w; x++) furnished.add(y * s.width + x);
+    }
     for (let y = 0; y < s.height; y++) {
       for (let x = 0; x < s.width; x++) {
         const t = tileAt(s, x, y);
-        if (t === "wall") drawWall(ctx, x * cell, y * cell, cell, x, y);
+        if (t === "wall" && !furnished.has(y * s.width + x)) drawWall(ctx, x * cell, y * cell, cell, x, y);
         else drawFloor(ctx, x * cell, y * cell, cell, x, y);
       }
     }
+    for (const p of s.props) drawProp(ctx, p, cell);
 
     this.blockSlides = this.blockSlides.filter((b) => now - b.start < b.dur);
     const sliding = new Map(this.blockSlides.map((b) => [`${b.to.x},${b.to.y}`, b]));

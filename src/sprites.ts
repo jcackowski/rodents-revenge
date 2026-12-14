@@ -1,4 +1,6 @@
-import type { Dir } from "./game/types.ts";
+import { PROPS } from "./game/props.ts";
+import type { Dir, Prop } from "./game/types.ts";
+import { PROP_ART } from "./props-art.ts";
 
 /** Sprites are 16 by 16 art pixels, drawn at a whole number of device pixels per art pixel. */
 export const SPRITE_PX = 16;
@@ -25,6 +27,21 @@ export const PALETTE: Record<string, string> = {
   s: "#7486b8", // wall highlight
   S: "#4a5a8c", // wall stone
   m: "#33406a", // wall mortar
+  f: "#f6ead0", // cream: fridge, radio cloth, plates
+  F: "#d6c39e", // cream shade
+  j: "#9fd8e6", // glass and screens
+  J: "#5f93ad", // glass shade
+  b: "#4fb3a9", // teal upholstery and pots
+  B: "#2f7f7a", // teal shade
+  v: "#f48ca3", // pink sofa
+  V: "#c95f7c", // pink shade
+  z: "#e3e9f0", // chrome
+  Z: "#8d9bb0", // chrome shade
+  l: "#6dbb5e", // leaves
+  L: "#3f8048", // leaf shade
+  x: "#e2554f", // red
+  X: "#a8323a", // red shade
+  "~": "rgb(43 27 58 / 0.22)", // soft shadow on the floor
 };
 
 export const ART: Record<string, string[]> = {
@@ -148,11 +165,12 @@ const cache = new Map<string, Sprite>();
 function sprite(name: string): Sprite {
   let c = cache.get(name);
   if (c) return c;
+  const rows = ART[name] ?? PROP_ART[name as keyof typeof PROP_ART];
   c = document.createElement("canvas");
-  c.width = SPRITE_PX;
-  c.height = SPRITE_PX;
+  c.width = rows[0].length;
+  c.height = rows.length;
   const ctx = c.getContext("2d")!;
-  ART[name].forEach((row, y) => {
+  rows.forEach((row, y) => {
     [...row].forEach((ch, x) => {
       if (ch === ".") return;
       ctx.fillStyle = PALETTE[ch];
@@ -180,6 +198,12 @@ export function drawFloor(ctx: CanvasRenderingContext2D, x: number, y: number, c
 
 export function drawWall(ctx: CanvasRenderingContext2D, x: number, y: number, cell: number, _gx: number, _gy: number): void {
   ctx.drawImage(sprite("wall"), x, y, cell, cell);
+}
+
+/** Furniture fills its cells exactly; `cell` is the size of one cell. */
+export function drawProp(ctx: CanvasRenderingContext2D, p: Prop, cell: number): void {
+  const { w, h } = PROPS[p.kind];
+  ctx.drawImage(sprite(p.kind), p.x * cell, p.y * cell, w * cell, h * cell);
 }
 
 export function drawBlock(ctx: CanvasRenderingContext2D, x: number, y: number, cell: number): void {
