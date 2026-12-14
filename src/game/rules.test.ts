@@ -88,7 +88,7 @@ describe("cats", () => {
     const s0 = game(["######", "#Mo.C#", "#oooo#", "######"], [1], [{ x: 4, y: 1 }]);
     const s = move(s0, "right");
     expect(s.cats).toHaveLength(0);
-    expect(s.events.at(-1)).toMatchObject({ type: "level-clear", cheese: [{ x: 4, y: 1 }] });
+    expect(tileAt(s, 4, 1)).toBe("cheese");
     expect(s.events.map((e) => e.type)).toEqual(["push", "cat-asleep", "cheese", "level-clear"]);
   });
 
@@ -241,16 +241,16 @@ describe("the end of a level", () => {
     expect(s.phase).toBe("level-clear");
   });
 
-  it("scores uneaten cheese as if eaten, and clears it from the board", () => {
+  it("doesn't score cheese left on the board", () => {
     // Wave 1's cheese at (5,3) is never eaten; wave 2's cat is trapped at (4,1).
     const s0 = game(["#######", "#Mo.C##", "#oooo##", "#.....#", "#######"], [1, 1], [{ x: 4, y: 1 }]);
     s0.tiles[3 * s0.width + 5] = "cheese";
     s0.wave = 1;
     const s = move(s0, "right");
     expect(s.phase).toBe("level-clear");
-    expect(s.score).toBe(2 * CHEESE_POINTS + LEVEL_BONUS);
-    expect(s.tiles).not.toContain("cheese");
-    expect(s.events.at(-1)).toMatchObject({ type: "level-clear", cheesePoints: 2 * CHEESE_POINTS });
+    expect(s.score).toBe(LEVEL_BONUS);
+    expect(tileAt(s, 5, 3)).toBe("cheese");
+    expect(tileAt(s, 4, 1)).toBe("cheese");
   });
 });
 

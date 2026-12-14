@@ -115,10 +115,6 @@ export class Renderer {
         case "caught":
           this.explosion = new Explosion(e.at, now);
           break;
-        case "level-clear":
-          // Leftover cheese is scored now: each piece floats off as points, a beat apart.
-          e.cheese.forEach((at, i) => this.floaters.push({ at, text: "+100", start: now + i * 90 }));
-          break;
         case "respawn":
           this.mouseSlide = null;
           break;

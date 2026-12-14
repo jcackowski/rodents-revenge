@@ -1,5 +1,5 @@
 import { LEVELS } from "./game/levels.ts";
-import { START_LIVES, createGame, move, tick, transpose } from "./game/rules.ts";
+import { LEVEL_BONUS, START_LIVES, createGame, move, tick, transpose } from "./game/rules.ts";
 import type { Dir, GameEvent, State } from "./game/types.ts";
 import { Input } from "./input.ts";
 import { Renderer } from "./render.ts";
@@ -284,12 +284,7 @@ function apply(next: State, now: number): void {
     input.releaseAll();
     const levelIndex = state.levelIndex;
     const score = state.score;
-    const cleared = next.events.find((e) => e.type === "level-clear");
-    const leftover = cleared?.type === "level-clear" ? cleared.cheese.length : 0;
-    const breakdown =
-      leftover > 0
-        ? `Leftover cheese: ${leftover} × 100. Level bonus: 500.`
-        : "Level bonus: 500.";
+    const breakdown = `Level bonus: ${LEVEL_BONUS}.`;
     const isLast = levelIndex === LEVELS.length - 1;
     progress.level = isLast ? 0 : Math.max(progress.level, levelIndex + 1);
     progress.best = Math.max(progress.best, score);
