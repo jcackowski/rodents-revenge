@@ -361,11 +361,23 @@ function spawnWave(s: State, count: number): void {
   s.events.push({ type: "wave", at });
 }
 
-/** The last wave is trapped. Cheese left on the board is a bonus, not needed to finish. */
+/**
+ * The last wave is trapped. Uneaten cheese counts as if eaten: the last wave only turns to cheese as the
+ * level ends, and cheese the mouse can't reach shouldn't cost points.
+ */
 function levelClear(s: State): void {
+  const cheese: Point[] = [];
+  for (let y = 0; y < s.height; y++) {
+    for (let x = 0; x < s.width; x++) {
+      if (tileAt(s, x, y) !== "cheese") continue;
+      cheese.push({ x, y });
+      setTile(s, x, y, "floor");
+    }
+  }
+  const cheesePoints = cheese.length * CHEESE_POINTS;
   s.phase = "level-clear";
-  s.score += LEVEL_BONUS;
-  s.events.push({ type: "level-clear", bonus: LEVEL_BONUS });
+  s.score += cheesePoints + LEVEL_BONUS;
+  s.events.push({ type: "level-clear", bonus: LEVEL_BONUS, cheese, cheesePoints });
 }
 
 /** Mirrors the board across its diagonal, for showing a landscape level on a portrait screen. */

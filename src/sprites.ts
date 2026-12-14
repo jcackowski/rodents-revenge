@@ -274,3 +274,13 @@ export function drawMouse(ctx: CanvasRenderingContext2D, x: number, y: number, c
   const lift = stride * cell * 0.14;
   drawScaled(ctx, sprite("mouse"), x, y - lift, cell, 1 + stride * 0.06, 1 - stride * 0.04, lastFacing === "left");
 }
+
+/** The mouse turned by `angle` radians about its middle at (`cx`, `cy`), for the caught explosion. */
+export function drawMouseSpinning(ctx: CanvasRenderingContext2D, cx: number, cy: number, cell: number, angle: number): void {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(angle);
+  if (lastFacing === "left") ctx.scale(-1, 1);
+  ctx.drawImage(sprite("mouse"), -cell / 2, -cell / 2, cell, cell);
+  ctx.restore();
+}

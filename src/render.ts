@@ -2,6 +2,7 @@ import type { Dir, GameEvent, Point, State } from "./game/types.ts";
 import { tileAt } from "./game/rules.ts";
 import { PROPS } from "./game/props.ts";
 import { THEMES, type Theme } from "./themes.ts";
+import { Explosion } from "./explosion.ts";
 import { drawCat, drawCheese, drawFloor, drawMouse, drawProp, drawWall, drawBlock, SPRITE_PX } from "./sprites.ts";
 
 interface Slide {
@@ -26,7 +27,6 @@ const STEP_MS = 100;
 const POP_MS = 320;
 const FLOAT_MS = 900;
 const BUMP_MS = 140;
-const CAUGHT_FLASH_MS = 500;
 
 const easeOut = (t: number) => 1 - (1 - t) ** 3;
 const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
@@ -45,7 +45,7 @@ export class Renderer {
   private bump: { dir: Point; start: number } | null = null;
   private pops: Pop[] = [];
   private floaters: Floater[] = [];
-  private caughtAt = -Infinity;
+  private explosion: Explosion | null = null;
 
   constructor(private canvas: HTMLCanvasElement) {
     const ctx = canvas.getContext("2d");
@@ -70,6 +70,7 @@ export class Renderer {
     this.bump = null;
     this.pops = [];
     this.floaters = [];
+    this.explosion = null;
   }
 
   /** Starts the animations for what just happened. */
@@ -103,7 +104,11 @@ export class Renderer {
           this.floaters.push({ at: e.at, text: `+${e.points}`, start: now });
           break;
         case "caught":
-          this.caughtAt = now;
+          this.explosion = new Explosion(e.at, now);
+          break;
+        case "level-clear":
+          // Leftover cheese is scored now: each piece floats off as points, a beat apart.
+          e.cheese.forEach((at, i) => this.floaters.push({ at, text: "+100", start: now + i * 90 }));
           break;
         case "respawn":
           this.mouseSlide = null;
@@ -127,6 +132,10 @@ export class Renderer {
     const { ctx, cell } = this;
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    if (this.explosion?.done(now)) this.explosion = null;
+    const shake = this.explosion && !this.reducedMotion ? this.explosion.shake(now, cell) : { x: 0, y: 0 };
+    ctx.save();
+    ctx.translate(shake.x, shake.y);
 
     // Furniture stands on the floor, so its cells get floor drawn under them.
     const furnished = new Set<number>();
@@ -174,19 +183,16 @@ export class Renderer {
       }
     }
     const moving = this.mouseSlide ? clamp01((now - this.mouseSlide.start) / Math.max(1, this.mouseSlide.dur)) : 1;
-    const caught = s.phase === "caught";
-    if (!caught || Math.floor((now - this.caughtAt) / 120) % 2 === 0) {
+    // While caught, the explosion draws the mouse flying off instead.
+    if (s.phase !== "caught") {
       drawMouse(ctx, m.x * cell, m.y * cell, cell, facing, moving < 1 ? Math.sin(moving * Math.PI) : 0);
     }
-
-    if (now - this.caughtAt < CAUGHT_FLASH_MS && !this.reducedMotion) {
-      ctx.fillStyle = `rgb(255 90 90 / ${0.35 * (1 - (now - this.caughtAt) / CAUGHT_FLASH_MS)})`;
-      ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
-    }
+    this.explosion?.draw(ctx, now, cell, this.reducedMotion);
 
     this.floaters = this.floaters.filter((f) => now - f.start < FLOAT_MS);
     for (const f of this.floaters) {
       const t = (now - f.start) / FLOAT_MS;
+      if (t < 0) continue;
       const rise = this.reducedMotion ? 0 : t * cell * 0.9;
       ctx.globalAlpha = 1 - t * t;
       ctx.font = `900 ${Math.round(cell * 0.5)}px ui-rounded, system-ui, sans-serif`;
@@ -200,6 +206,7 @@ export class Renderer {
       ctx.fillText(f.text, tx, ty);
       ctx.globalAlpha = 1;
     }
+    ctx.restore();
   }
 
   /** Scale for something that just appeared: grows past full size, then settles. */

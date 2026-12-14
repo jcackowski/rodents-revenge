@@ -256,6 +256,12 @@ function apply(next: State, now: number): void {
     input.releaseAll();
     const levelIndex = state.levelIndex;
     const score = state.score;
+    const cleared = next.events.find((e) => e.type === "level-clear");
+    const leftover = cleared?.type === "level-clear" ? cleared.cheese.length : 0;
+    const breakdown =
+      leftover > 0
+        ? `Leftover cheese: ${leftover} × 100. Level bonus: 500.`
+        : "Level bonus: 500.";
     const isLast = levelIndex === LEVELS.length - 1;
     progress.level = isLast ? 0 : Math.max(progress.level, levelIndex + 1);
     progress.best = Math.max(progress.best, score);
@@ -265,12 +271,12 @@ function apply(next: State, now: number): void {
         isLast
           ? {
               title: "You cleared every level!",
-              text: `Final score: ${score}. Best so far: ${progress.best}.`,
+              text: `${breakdown} Final score: ${score}. Best so far: ${progress.best}.`,
               actions: [{ label: "Play again from level 1", primary: true, onClick: () => startLevel(0) }],
             }
           : {
               title: `Level ${levelIndex + 1} cleared`,
-              text: `Score: ${score}`,
+              text: `${breakdown} Score: ${score}.`,
               actions: [{ label: `Play level ${levelIndex + 2}`, primary: true, onClick: () => startLevel(levelIndex + 1, score) }],
             },
       );

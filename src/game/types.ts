@@ -33,7 +33,8 @@ export type GameEvent =
   | { type: "caught"; at: Point }
   | { type: "respawn"; at: Point }
   | { type: "wave"; at: Point[] }
-  | { type: "level-clear"; bonus: number }
+  /** `cheese` is the uneaten cheese, scored and cleared from the board. */
+  | { type: "level-clear"; bonus: number; cheese: Point[]; cheesePoints: number }
   | { type: "game-over" };
 
 export interface Prop {

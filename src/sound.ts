@@ -101,10 +101,13 @@ const SOUNDS: Record<SoundName, Voice[]> = {
     tone("square", 340, 580, 0.08, 0.06, 0.1, { filter: { type: "lowpass", from: 1200 } }),
     tone("sine", C6 * 1.5, C6 * 1.5, 0.15, 0.18, 0.16),
   ],
-  // A cat's hiss and a falling tone.
+  // A cartoon poof: a soft boom, a falling slide whistle, then a little boing.
   caught: [
-    noise({ type: "highpass", from: 2500, q: 0.7 }, 0, 0.35, 0.22, { attack: 0.02 }),
-    tone("triangle", 520, 130, 0.1, 0.5, 0.3),
+    noise({ type: "lowpass", from: 1400, to: 120, q: 0.8 }, 0, 0.45, 0.55, { attack: 0.005 }),
+    tone("square", 110, 40, 0, 0.25, 0.25, { filter: { type: "lowpass", from: 600 } }),
+    tone("sine", 1500, 260, 0.12, 0.6, 0.22, { vibrato: { depth: 30, rate: 9 } }),
+    tone("triangle", 180, 360, 0.78, 0.09, 0.28),
+    tone("triangle", 360, 200, 0.87, 0.16, 0.22, { vibrato: { depth: 25, rate: 18 } }),
   ],
   // A short happy jingle ending on a chord.
   clear: [
