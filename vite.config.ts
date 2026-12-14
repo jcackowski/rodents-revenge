@@ -11,7 +11,8 @@ export default defineConfig({
   },
   plugins: [
     VitePWA({
-      // An update waits until the title screen (src/pwa.ts), so it never reloads in the middle of a level.
+      // An update waits until the player taps Refresh on the menus' update banner (src/pwa.ts), so it never
+      // reloads by itself.
       registerType: "prompt",
       injectRegister: false,
       // The workbox globPatterns below already precache every icon.

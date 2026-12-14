@@ -44,12 +44,23 @@
 
       <div class="overlay" id="overlay" hidden>
         <div class="card" role="dialog" aria-modal="true" aria-labelledby="overlay-title">
+          <section class="update-banner" id="update-banner" aria-label="Game update" hidden>
+            <p id="update-banner-text"></p>
+            <div class="update-banner-actions">
+              <button class="update-banner-refresh" id="update-refresh" type="button">Refresh</button>
+              <button class="update-banner-dismiss" id="update-dismiss" type="button" aria-label="Dismiss">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+              </button>
+            </div>
+          </section>
           <h1 class="card-title" id="overlay-title"></h1>
           <p class="card-text" id="overlay-text"></p>
           <div class="card-actions" id="overlay-actions"></div>
         </div>
       </div>
     </main>
+    <!-- Announced from a region that is always there, so screen readers hear it whatever is on screen. -->
+    <div class="sr-only" id="update-announce" role="status"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

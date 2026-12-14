@@ -7,7 +7,7 @@ import { SPRITE_PX } from "./sprites.ts";
 import { CAT_INTERVAL, loadProgress, loadSettings, saveProgress, saveSettings, type Settings, type Speed } from "./settings.ts";
 import { Sound } from "./sound.ts";
 import { themeFor } from "./themes.ts";
-import { applyWaitingUpdate, registerPwa } from "./pwa.ts";
+import { registerPwa, reloadToUpdate } from "./pwa.ts";
 
 type Screen = "title" | "playing" | "paused" | "level-clear" | "game-over";
 
@@ -22,6 +22,8 @@ const overlayActions = $("overlay-actions");
 const hudLevel = $("hud-level");
 const hudScore = $("hud-score");
 const hudLives = $("hud-lives");
+const updateBanner = $("update-banner");
+const updateBannerText = $("update-banner-text");
 
 const settings = loadSettings();
 const progress = loadProgress();
@@ -121,6 +123,7 @@ function showOverlay(opts: { title: string; text?: string; logo?: boolean; actio
   }
   overlay.hidden = false;
   setBehindInert(true);
+  showUpdateBanner();
   overlayActions.querySelector<HTMLButtonElement>(".btn-primary, .btn")?.focus({ preventScroll: true });
 }
 
@@ -128,6 +131,30 @@ function hideOverlay(): void {
   overlay.hidden = true;
   setBehindInert(false);
 }
+
+// ---- Update banner ----
+
+let updateReady = false;
+let updateDismissed = false;
+
+/**
+ * Offers a refresh once a newer version has downloaded. It shows only on the menus, never over the board,
+ * and warns when refreshing would end a game in progress.
+ */
+function showUpdateBanner(): void {
+  updateBanner.hidden = !updateReady || updateDismissed;
+  updateBannerText.textContent =
+    screen === "paused" || screen === "level-clear"
+      ? "Whisker Trap was updated. Refreshing ends this game, but the levels you've reached are kept."
+      : "Whisker Trap was updated. Refresh to get the new version.";
+}
+
+$("update-refresh").addEventListener("click", () => void reloadToUpdate());
+$("update-dismiss").addEventListener("click", () => {
+  updateDismissed = true;
+  updateBanner.hidden = true;
+  overlayActions.querySelector<HTMLButtonElement>(".btn-primary, .btn")?.focus({ preventScroll: true });
+});
 
 /** While a menu is open, the board and controls behind it can't be reached by touch, keyboard or screen reader. */
 function setBehindInert(inert: boolean): void {
@@ -137,7 +164,6 @@ function setBehindInert(inert: boolean): void {
 
 function showTitle(): void {
   screen = "title";
-  applyWaitingUpdate();
   const actions: Action[] = [];
   if (progress.level > 0) {
     actions.push({ label: `Keep playing level ${progress.level + 1}`, primary: true, onClick: () => startLevel(progress.level) });
@@ -398,4 +424,8 @@ if (import.meta.env.DEV) {
   });
 }
 
-registerPwa(() => screen === "title");
+registerPwa(() => {
+  updateReady = true;
+  $("update-announce").textContent = "Whisker Trap was updated. The menus offer a refresh to get the new version.";
+  if (!overlay.hidden) showUpdateBanner();
+});
